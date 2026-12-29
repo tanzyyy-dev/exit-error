@@ -110,7 +110,24 @@ export class Game {
     }
     this.event("shot");
   }
+  // The painted rail and the air above it share one inward normal. Resolve
+  // both axes at corners even if the second impact sound is on cooldown.
+  perimeter(b) {
+    const side = b.w < b.d;
+    const axis = side ? "x" : "z";
+    const inward = side ? -Math.sign(b.x) : -Math.sign(b.z + 26);
+    const edge = b[axis] + inward * ((side ? b.w : b.d) / 2 + 1.1);
+    if ((this.p[axis] - edge) * inward >= 0) return;
+    this.p[axis] = edge;
+    const speed = -this.v[axis] * inward;
+    if (speed <= 0) return;
+    this.v[axis] = inward * Math.max(27, speed);
+    this.v.y = Math.max(this.v.y, this.p.y < 9 ? 14 : 6);
+    this.rest = false;
+    this.hit("bounce", speed + 12);
+  }
   contact(i, b) {
+    if (i === 0 && b.type === "wall") return this.perimeter(b);
     const { p, v } = this.nodes[i],
       r = i === 0 ? 1.1 : i === 2 ? 0.34 : 0.14;
     const x = p.x - b.x,
@@ -167,6 +184,19 @@ export class Game {
     if (kind !== "hit") this.twist = this.spin * -0.68;
     this.event(kind, s);
   }
+  // Reflect around the actual contact normal, including glancing hits.
+  deflect(ball) {
+    const n = tmp.copy(this.p).sub(ball);
+    const distance = n.length();
+    if (distance >= ball.r + 1.1) return;
+    if (distance < 1e-6) n.set(0, 0, 1);
+    else n.divideScalar(distance);
+    this.p.addScaledVector(n, ball.r + 1.1 - distance);
+    const speed = -this.v.dot(n);
+    if (speed <= 0) return;
+    this.v.addScaledVector(n, speed + Math.max(18, speed * 0.96));
+    this.hit("deflect", speed + 15);
+  }
   // A clean crossing triggers a launch impulse. Free flight, including gravity
   // and all normal collision checks, continues between the two gates.
   boost(to, ticks) {
@@ -220,16 +250,8 @@ export class Game {
       v.y -= gravity * dt;
       v.clampLength(0, 47);
       p.addScaledVector(v, dt);
+      if (this.stage.bumper) this.deflect(this.stage.bumper);
       for (const b of blocks) this.contact(0, b);
-      for (const [key, min, max] of [
-        ["x", -33, 33],
-        ["z", -67, 15],
-      ])
-        if (p[key] < min || p[key] > max) {
-          p[key] = clamp(p[key], min, max);
-          v[key] *= -0.74;
-          this.hit("hit", 12);
-        }
     }
     for (const [x, y, z] of rotors) {
       if (Math.abs(p.y - y) > 1.6 || Math.hypot(p.x - x, p.z - z) > 6) continue;

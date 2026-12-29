@@ -93,3 +93,69 @@ test("overdrive reaches beyond the usual landing area and can be redirected", ()
   advance(g, 30);
   assert.ok(g.p.x > 3 && g.shots === 2);
 });
+
+test("new goals sit on their own roof and high straight shots are deflected", () => {
+  const seen = new Set();
+  for (let id = 1; id <= 40; id++) {
+    const stage = generate(id);
+    const [x, y, z] = stage.goal,
+      roof = stage.blocks.find((b) => b.type === "exit");
+    assert.deepEqual([roof.x, roof.top + 2.5, roof.z], [x, y, z]);
+    seen.add(stage.goal.join(","));
+    const events = [],
+      g = new Game((e) => events.push(e), stage);
+    const angle = Math.atan2(x, 2 - z);
+    g.launch(shot(1.8 * Math.sin(angle), -1.8 * Math.cos(angle)));
+    advance(g, 155);
+    assert.ok(events.includes("deflect"));
+    assert.ok(!g.won);
+  }
+  assert.ok(seen.size >= 35);
+});
+
+test("the introductory direct shot remains possible and later roofs allow a detour without gold rings", () => {
+  const intro = new Game();
+  intro.launch(shot(0.3, -1.75));
+  advance(intro, 360);
+  assert.equal(intro.won, true);
+  for (const id of [1, 42, 1259, 65000]) {
+    const stage = generate(id),
+      events = [];
+    const g = new Game((e) => events.push(e), stage);
+    for (let i = 0; i < 3; i++) {
+      const angle =
+        Math.atan2(stage.goal[0] - g.p.x, g.p.z - stage.goal[2]) -
+        (i === 0 ? 0.3 : 0);
+      g.launch(shot(Math.sin(angle), -Math.cos(angle)));
+      advance(g, i === 2 ? 240 : 140);
+    }
+    assert.equal(g.won, true);
+    assert.equal(g.shots, 3);
+    assert.ok(!events.includes("boost"));
+  }
+});
+test("all four green perimeter rails rebound at street level and above the rim", () => {
+  for (const y of [1.2, 13])
+    for (const [x, z, dx, dz] of [
+      [32, -10, 1, 0],
+      [-32, -10, -1, 0],
+      [18, 14, 0, 1],
+      [4, -66, 0, -1],
+    ]) {
+      const events = [],
+        g = new Game((e) => events.push(e));
+      g.reset(x, y, z);
+      g.launch(shot(dx, dz));
+      advance(g, 6);
+      assert.ok(g.v.x * dx + g.v.z * dz < -25);
+      assert.ok(g.v.y > 0);
+      assert.ok(events.includes("bounce"));
+    }
+});
+test("a corner reflects both horizontal components", () => {
+  const g = new Game();
+  g.reset(32, 6, 14);
+  g.launch(shot(1, 1));
+  advance(g, 8);
+  assert.ok(g.v.x < -25 && g.v.z < -25);
+});

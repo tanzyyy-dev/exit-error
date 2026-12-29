@@ -1,6 +1,6 @@
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { blocks, rotors, hooks, rings, goal } from "./world.js";
+import { blocks, rotors, hooks, rings, goal, bumper } from "./world.js";
 import { edges, pose, surface, gravity, tension } from "./physics.js";
 const V = T.Vector3,
   white = 0xf8faf8,
@@ -138,7 +138,11 @@ for (const b of blocks) {
     w,
     h + 1,
     d,
-    type === "bounce" ? green : type === "floor" ? 0xd9e2e4 : white,
+    type === "bounce" || type === "wall"
+      ? green
+      : type === "floor"
+        ? 0xd9e2e4
+        : white,
   );
   if (
     type === "floor" ||
@@ -152,7 +156,22 @@ for (const b of blocks) {
     for (let i = 2; i < d; i += 2)
       box(x, h + 0.003, z - d / 2 + i, w, 0.006, 0.014, gray);
   }
-  if (type === "bounce" || type === "pad") {
+  if (type === "wall") {
+    for (const height of [h * 0.22, h * 0.72])
+      box(x, height, z, w + 0.04, 0.11, d + 0.04, white);
+    box(x, h, z, w + 0.02, 0.12, d + 0.02, ink);
+    for (let a = -Math.max(w, d) / 2 + 2; a < Math.max(w, d) / 2; a += 4) {
+      box(
+        x + (w > d ? a : 0),
+        h + 0.08,
+        z + (w < d ? a : 0),
+        w > d ? 0.6 : w,
+        0.08,
+        w < d ? 0.6 : d,
+        green,
+      );
+    }
+  } else if (type === "bounce" || type === "pad") {
     box(x, h + 0.04, z, w, 0.08, d, ink);
     box(x, h + 0.09, z, w - 0.23, 0.1, d - 0.23, green);
     print(
@@ -259,6 +278,20 @@ const loops = rings.map(([x, y, z], i) => {
   batch();
   return g;
 });
+const reflector = section();
+if (bumper) {
+  const { x, y, z, r } = bumper;
+  reflector.position.set(x, y, z);
+  reflector.rotation.y = Math.atan2(-x, 2 - z);
+  mesh(new T.SphereGeometry(r, 40, 24), orange, 0, 0, 0, reflector);
+  for (const f of [0.26, 0.64, 0.92]) {
+    hoop(0, 0, r * Math.sqrt(1 - f * f), r * f, 0.13, white);
+  }
+  for (const f of [-0.24, 0.24])
+    hoop(0, 0, r * f, r * Math.sqrt(1 - f * f), 0.12, ink);
+  batch();
+}
+const sightline = new T.Line3();
 const sign = section();
 sign.position.set(...goal);
 box(0, 0, 0, 7.5, 4.8, 0.56, ink);
@@ -408,7 +441,8 @@ export function render(game, aim, elapsed, win, delta) {
   shadow.position.set(p.x, h + 0.17, p.z);
   shadow.scale.set(0.95, 0.48, 1);
   marker.visible = false;
-  let landed = false,
+  let banking = false,
+    landed = false,
     endTime = 0;
   trail.forEach((m, i) => {
     m.visible = !!aim && !landed;
@@ -416,6 +450,14 @@ export function render(game, aim, elapsed, win, delta) {
     const t = i * (aim.y > 17 ? 0.108 : 0.075);
     m.position.copy(p).addScaledVector(aim, t);
     m.position.y -= (gravity * t * t) / 2;
+    if (bumper && m.position.distanceTo(reflector.position) < bumper.r + 1.1) {
+      m.material.color.set(orange);
+      m.scale.setScalar(0.5);
+      banking = true;
+      landed = true;
+      endTime = t;
+      return;
+    }
     const ground = surface(m.position);
     endTime = t;
     if (m.position.y <= ground + 1.09 && t > 0.12) {
@@ -447,14 +489,16 @@ export function render(game, aim, elapsed, win, delta) {
   focus.lerp(p, 1 - Math.exp(-delta * (game.v.lengthSq() > 450 ? 24 : 12)));
   const portrait = camera.aspect < 0.85;
   const distance = (portrait ? 13 : 10) + Math.min(10, game.v.length() * 0.24);
-  const zoom = aim
-    ? Math.min(
-        46,
-        Math.max(Math.hypot(aim.x, aim.z), Math.abs(aim.x) / camera.aspect) *
-          endTime *
-          0.94,
-      )
-    : 0;
+  const zoom = banking
+    ? 46
+    : aim
+      ? Math.min(
+          46,
+          Math.max(Math.hypot(aim.x, aim.z), Math.abs(aim.x) / camera.aspect) *
+            endTime *
+            0.94,
+        )
+      : 0;
   // Retain contrast when pulling the camera far above the roofs.
   scene.fog.density = 0.0185 / (1 + zoom * 0.026);
   const target = temp.copy(focus);
@@ -465,10 +509,16 @@ export function render(game, aim, elapsed, win, delta) {
     : 1;
   if (aim) {
     const over = Math.max(0, (aim.y - 16) / 10.2);
-    const limit = (distance + zoom) * camera.aspect * 0.23;
-    target.x += T.MathUtils.clamp(aim.x * endTime * 0.27, -limit, limit);
+    const limit = (distance + zoom) * camera.aspect * (banking ? 0.4 : 0.23);
+    target.x += T.MathUtils.clamp(
+      aim.x * endTime * (banking ? 0.55 : 0.27),
+      -limit,
+      limit,
+    );
     target.z +=
-      aim.z * endTime * (aim.z > 0 ? 0.56 - over * 0.34 : 0.25 - over * 0.09);
+      aim.z *
+      endTime *
+      (banking ? 0.5 : aim.z > 0 ? 0.56 - over * 0.34 : 0.25 - over * 0.09);
   }
   camera.position.lerp(
     target
@@ -502,6 +552,15 @@ export function render(game, aim, elapsed, win, delta) {
       b.top > p.y + dz * slope - 0.3
     );
   }
-  sign.visible = p.z > -57 || !!win || Math.abs(p.x - goal[0]) > 4.5 || !!aim;
+  if (bumper) {
+    // Suppress the whole ball when it passes between the camera and player.
+    sightline
+      .set(camera.position, p)
+      .closestPointToPoint(reflector.position, true, temp);
+    reflector.visible =
+      !win && temp.distanceTo(reflector.position) > bumper.r + 0.2;
+  }
+  sign.visible =
+    p.z > goal[2] - 1 || !!win || Math.abs(p.x - goal[0]) > 4.5 || !!aim;
   renderer.render(scene, camera);
 }

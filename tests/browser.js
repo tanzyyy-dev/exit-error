@@ -1,5 +1,6 @@
 import { chromium, webkit } from "playwright";
 import assert from "node:assert/strict";
+import { generate } from "../src/world.js";
 import { preview } from "vite";
 const server = await preview({ preview: { host: "127.0.0.1" } });
 try {
@@ -142,6 +143,20 @@ try {
         await page.setViewportSize({ width: 402, height: 874 });
         await page.waitForTimeout(450);
       }
+      await page.locator("#reset").click();
+      await page.waitForTimeout(500);
+      await page.mouse.move(360, 400);
+      await page.mouse.down();
+      await page.mouse.move(35, 400);
+      await page.mouse.up();
+      await page.waitForFunction(
+        () => document.querySelector("#toast").textContent.includes("BOING!"),
+        null,
+        { timeout: 5000 },
+      );
+      await snap(mobile ? "phone-rail" : "rail");
+      await page.locator("#reset").click();
+      await page.waitForTimeout(600);
       await page.mouse.move(200, 240);
       await page.mouse.down();
       await page.mouse.move(200, 570);
@@ -178,6 +193,37 @@ try {
       await page.waitForTimeout(500);
       await snap(mobile ? "phone-shuffle" : "shuffle");
       console.log("ace + shuffle", await page.locator("#stage").innerText());
+      const id = Number(new URL(page.url()).hash.slice(7));
+      const stage = generate(id);
+      const [gx, , gz] = stage.goal;
+      assert.ok(Math.hypot(gx - 10, gz + 56) >= 13);
+      const angle = Math.atan2(gx, 2 - gz);
+      const pull = mobile ? 284 : 325;
+      await page.mouse.move(x, 220);
+      await page.mouse.down();
+      await page.mouse.move(
+        x - Math.sin(angle) * pull,
+        220 + Math.cos(angle) * pull,
+      );
+      await page.waitForTimeout(450);
+      await snap(mobile ? "phone-bank" : "bank");
+      await page.mouse.up();
+      await page.waitForFunction(
+        () => document.querySelector("#toast").textContent.includes("ドカン"),
+        null,
+        { timeout: 5000 },
+      );
+      await page.locator("#stage").click();
+      await page.locator("#retry").click();
+      await page.waitForTimeout(400);
+      const length = mobile ? 165 : 190;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x - (length * stage.rings[0][0]) / 14, y + length);
+      await page.mouse.up();
+      await page.locator("section").waitFor({ timeout: 13000 });
+      assert.match(await page.locator("section").innerText(), /1 SHOT/);
+      await snap(mobile ? "phone-relay" : "relay");
       assert.deepEqual(errors, []);
     } finally {
       await browser.close();

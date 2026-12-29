@@ -1,6 +1,6 @@
 import { Game, dt, shot } from "./physics.js";
 import { render, burst, resize } from "./view.js";
-import { goal, rings, seed } from "./world.js";
+import { goal, rings, seed, nextStage } from "./world.js";
 const $ = (s) => document.querySelector(s),
   canvas = $("canvas"),
   dialog = $("#guide"),
@@ -32,7 +32,7 @@ let game = new Game(event),
 let chain = 0,
   maxChain = 0;
 function record() {
-  const key = "exit-error-v2-" + seed;
+  const key = (seed ? "exit-error-v3-" : "exit-error-v2-") + seed;
   let best = game.shots,
     most = game.found.size;
   try {
@@ -51,10 +51,11 @@ function record() {
 }
 function event(kind) {
   if (kind === "shot") chain = 0;
-  if (["snap", "bounce", "ring", "boost"].includes(kind))
+  if (["snap", "bounce", "ring", "boost", "deflect"].includes(kind))
     maxChain = Math.max(maxChain, ++chain);
 
   const sounds = {
+    deflect: [360, 45, 0.38],
     boost: [210, 1800, 0.44],
     shot: [160, 830, 0.26],
     hit: [115, 32, 0.18],
@@ -75,6 +76,7 @@ function event(kind) {
     }
   } else if (kind !== "hook") burst(game.p, kind === "hit" ? 6 : 12);
   const label = {
+    deflect: "ドカン！",
     boost: game.relay === 1 ? "PERFECT!" : "DOUBLE!!",
     shot: game.v.length() > 24 ? "暴走発射！" : "",
     hook: "ぐいっ",
@@ -160,8 +162,7 @@ function switchStage(id) {
   location.reload();
 }
 for (const button of document.querySelectorAll(".shuffle"))
-  button.onclick = () =>
-    switchStage(1 + ((seed + Math.floor(Math.random() * 99998)) % 99999));
+  button.onclick = () => switchStage(nextStage(seed));
 $("#original").hidden = !seed;
 $("#original").onclick = () => switchStage(0);
 $("#retry").onclick = $("#again").onclick = () => {

@@ -116,6 +116,23 @@ export function generate(id) {
     rings[0][0] = (random() < 0.5 ? -1 : 1) * (1 + Math.floor(random() * 4));
     rings[6][0] = -5 - Math.floor(random() * 8);
     rings[6][2] += vary(3);
+    // Reserve a fresh plot before placing the optional bumpers. Keep the
+    // sign and its landing roof together, including when mirrored below.
+    const roof = blocks.find((b) => b.type === "exit");
+    const x = 9 + Math.floor(random() * 18);
+    const z = -(x < 19 ? 51 : 47) - Math.floor(random() * (x < 19 ? 12 : 16));
+    const top = 3 + Math.floor(random() * 6);
+    Object.assign(roof, { x, z, top, w: 11, d: 8 });
+    goal.splice(0, 3, x, top + 2.5, z);
+    for (let i = blocks.length - 1; i >= 0; i--) {
+      const b = blocks[i];
+      if (
+        b.type === "bounce" &&
+        Math.abs(b.x - x) < (roof.w + b.w) / 2 + 1 &&
+        Math.abs(b.z - z) < (roof.d + b.d) / 2 + 1
+      )
+        blocks.splice(i, 1);
+    }
     // Fill unused lots without covering a building, a rotor sweep or the opening shot.
     for (let tries = 0, added = 0; tries < 64 && added < 5; tries++) {
       const x = vary(29),
@@ -148,7 +165,28 @@ export function generate(id) {
       for (const r of [...hooks, ...rotors, ...rings, goal]) r[0] *= -1;
     }
   }
-  return { blocks, hooks, rotors, rings, goal };
+  // Intercept the high arc toward the sign. Leave the street and the
+  // opposite-side relay open so that a second launch can pass underneath.
+  const distance = Math.hypot(goal[0], goal[2] - 2);
+  const bumper = id
+    ? {
+        x: (goal[0] * 31) / distance,
+        y: 14.6,
+        z: 2 + ((goal[2] - 2) * 31) / distance,
+        r: 4.4,
+      }
+    : null;
+  return { blocks, hooks, rotors, rings, goal, bumper };
 }
 export const world = generate(seed);
-export const { blocks, hooks, rotors, rings, goal } = world;
+export const { blocks, hooks, rotors, rings, goal, bumper } = world;
+export function nextStage(current) {
+  const here = generate(current).goal;
+  const first = 1 + Math.floor(Math.random() * 99999);
+  for (let offset = 0; offset < 99999; offset++) {
+    const id = 1 + ((first - 1 + offset) % 99999);
+    const [x, , z] = generate(id).goal;
+    if (Math.hypot(x - here[0], z - here[2]) >= 13) return id;
+  }
+  return 0;
+}
