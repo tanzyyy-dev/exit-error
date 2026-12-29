@@ -234,7 +234,7 @@ for (const b of blocks) {
   }
   batch();
 }
-section();
+const posts = section();
 for (const [x, y, z] of hooks) {
   disc(x, y / 2, z, 0.14, y, ink);
   disc(x, y - 0.45, z, 0.25, 0.42, white);
@@ -480,9 +480,14 @@ export function render(game, aim, elapsed, win, delta) {
       f.m.scale.set(0.19, 0.32, 0.08).multiplyScalar(Math.max(0, f.life * 2));
       f.m.visible = f.life > 0;
     }
-  fans.forEach((m) => (m.rotation.y = game.time * 2));
+  // Keep the final sign legible even if a generated hook is in front of it.
+  posts.visible = !win;
+  fans.forEach((m) => {
+    m.visible = !win;
+    m.rotation.y = game.time * 2;
+  });
   loops.forEach((m, i) => {
-    m.visible = !game.found.has(i);
+    m.visible = !win && !game.found.has(i);
     m.rotation.y = Math.sin(elapsed * 1.4 + i) * 0.32;
   });
   // Lead the elastic body at high speeds so it stays on screen during ricochets.
@@ -545,6 +550,10 @@ export function render(game, aim, elapsed, win, delta) {
     const dz = b.z - b.d / 2 - p.z;
     const slope =
       (camera.position.y - p.y) / Math.max(1, camera.position.z - p.z);
+    if (win) {
+      part.visible = b.type === "exit" || b.z < goal[2];
+      continue;
+    }
     part.visible = !(
       Math.abs(p.x - b.x) < b.w / 2 + 1 &&
       dz > -0.9 &&
