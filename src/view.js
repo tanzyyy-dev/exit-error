@@ -1,0 +1,485 @@
+import * as T from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { blocks, rotors, hooks, rings, goal } from "./world.js";
+import { edges, pose, surface, gravity, tension } from "./physics.js";
+const V = T.Vector3,
+  white = 0xf8faf8,
+  gray = 0xc7d4d6,
+  ink = 0x233739,
+  green = 0x00b870,
+  orange = 0xff672b;
+const cube = new T.BoxGeometry(),
+  ball = new T.SphereGeometry(1, 20, 14),
+  cylinder = new T.CylinderGeometry(1, 1, 1, 16);
+const mat = (color) => new T.MeshStandardMaterial({ color, roughness: 0.58 });
+const scene = new T.Scene(),
+  camera = new T.PerspectiveCamera(48, 1, 0.1, 180);
+const renderer = new T.WebGLRenderer({ antialias: true, alpha: false });
+document.body.prepend(renderer.domElement);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = T.PCFShadowMap;
+scene.background = new T.Color(0xc2edea);
+scene.fog = new T.FogExp2(0xd5efee, 0.0185);
+const sun = new T.DirectionalLight(0xfff9eb, 2.05);
+sun.position.set(-26, 40, 19);
+sun.castShadow = true;
+Object.assign(sun.shadow.camera, {
+  left: -44,
+  right: 44,
+  top: 46,
+  bottom: -46,
+  near: 0.1,
+  far: 155,
+});
+sun.shadow.mapSize.set(1536, 1536);
+sun.shadow.normalBias = 0.035;
+sun.shadow.bias = -0.00025;
+sun.shadow.radius = 2;
+sun.target.position.set(0, 0, -26);
+sun.position.set(-42, 70, 4);
+scene.add(sun, sun.target, new T.HemisphereLight(0xf2ffff, 0xb6cad3, 1.86));
+function mesh(geo, color, x = 0, y = 0, z = 0, parent = scene) {
+  const m = new T.Mesh(geo, color.isMaterial ? color : mat(color));
+  m.position.set(x, y, z);
+  m.castShadow = m.receiveShadow = true;
+  parent.add(m);
+  return m;
+}
+let group = scene;
+function box(x, y, z, w, h, d, col = white) {
+  const m = mesh(cube, col, x, y, z, group);
+  m.scale.set(w, h, d);
+  return m;
+}
+function disc(x, y, z, r, h, col) {
+  let m = mesh(cylinder, col, x, y, z, group);
+  m.scale.set(r, h, r);
+  return m;
+}
+function hoop(x, y, z, r, t, col) {
+  const m = mesh(new T.TorusGeometry(r, t, 8, 64), col, x, y, z, group);
+  return m;
+}
+function print(x, y, z, w, h, str, col = "#008754", bg = null, flat = false) {
+  const c = document.createElement("canvas");
+  c.width = 512;
+  c.height = 256;
+  const ctx = c.getContext("2d");
+  if (bg) {
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, 512, 256);
+  }
+  ctx.fillStyle = col;
+  ctx.font = "1000 214px Arial, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(str, 256, 139, 484);
+  const map = new T.CanvasTexture(c);
+  map.colorSpace = T.SRGBColorSpace;
+  const m = mesh(
+    new T.PlaneGeometry(w, h),
+    new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false }),
+    x,
+    y,
+    z,
+    group,
+  );
+  m.castShadow = false;
+  if (flat) m.rotation.x = -Math.PI / 2;
+}
+function batch() {
+  const list = [];
+  for (const m of [...group.children]) {
+    if (!m.isMesh || m.material.map) continue;
+    m.updateMatrix();
+    const geo = m.geometry.clone().applyMatrix4(m.matrix),
+      count = geo.attributes.position.count;
+    const color = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) m.material.color.toArray(color, i * 3);
+    geo.setAttribute("color", new T.BufferAttribute(color, 3));
+    list.push(geo);
+    group.remove(m);
+  }
+  if (list.length)
+    mesh(
+      mergeGeometries(list),
+      new T.MeshLambertMaterial({ vertexColors: true }),
+      0,
+      0,
+      0,
+      group,
+    );
+}
+function section() {
+  group = new T.Group();
+  scene.add(group);
+  return group;
+}
+section();
+for (let i = 0; i < 90; i++) {
+  const x = Math.sin(i * 73) * (45 + (i % 9) * 4),
+    z = -26 + Math.cos(i * 73) * (57 + (i % 7) * 5);
+  if (Math.abs(x) < 39 && Math.abs(z + 26) < 47) continue;
+  const h = 8 + Math.sin(i * 44) * 11 + (i % 6);
+  box(x, h - 19, z, 4 + (i % 9), 38, 6, gray);
+  box(x, h + 0.7, z, 3, 1.4, 4);
+}
+batch();
+group.children[0].castShadow = group.children[0].receiveShadow = false;
+const occluders = [];
+for (const b of blocks) {
+  const { x, z, w, d, top: h, type } = b;
+  const part = section();
+  if (type !== "floor") occluders.push({ b, part });
+  box(
+    x,
+    h / 2 - 0.5,
+    z,
+    w,
+    h + 1,
+    d,
+    type === "bounce" ? green : type === "floor" ? 0xd9e2e4 : white,
+  );
+  if (
+    type === "floor" ||
+    type === "start" ||
+    type === "deck" ||
+    Number(type) ||
+    type === "exit"
+  ) {
+    for (let i = 2; i < w; i += 2)
+      box(x - w / 2 + i, h + 0.003, z, 0.014, 0.006, d, gray);
+    for (let i = 2; i < d; i += 2)
+      box(x, h + 0.003, z - d / 2 + i, w, 0.006, 0.014, gray);
+  }
+  if (type === "bounce" || type === "pad") {
+    box(x, h + 0.04, z, w, 0.08, d, ink);
+    box(x, h + 0.09, z, w - 0.23, 0.1, d - 0.23, green);
+    print(
+      x,
+      h + 0.16,
+      z,
+      Math.min(4, w),
+      Math.min(3, d),
+      "»",
+      "#fff",
+      null,
+      true,
+    );
+    if (type === "bounce")
+      for (let i = 0; i < 3; i++)
+        box(x, 0.7 + i * 1.25, z, w + 0.035, 0.085, d + 0.035, white);
+  } else if (type !== "floor") {
+    box(x, h - 0.29, z, w + 0.04, 0.12, d + 0.04, gray);
+    if (Number(type)) {
+      box(x, h * 0.45, z + d / 2 + 0.02, w, 0.22, 0.06, green);
+      box(x, h * 0.48, z + d / 2 + 0.07, 4, h * 0.79, 0.12, white);
+      print(x, h * 0.48, z + d / 2 + 0.15, 4, h * 0.72, type);
+      for (let i = -1; i <= 1; i++)
+        box(x + i * 1.1, h + 0.45, z - d / 2 + 0.55, 0.2, 0.9, 0.2, ink);
+      box(x, h + 0.9, z - d / 2 + 0.55, 2.5, 0.13, 0.2, orange);
+    }
+  }
+  if (type === "start") {
+    for (const [y, r, col] of [
+      [2.03, 3.44, green],
+      [2.07, 3.31, white],
+    ])
+      mesh(new T.CylinderGeometry(r, r, 0.05, 80), col, 0, y, 2, group);
+    hoop(0, 2.105, 2, 2.97, 0.018, 0x8ea9a5).rotation.x = Math.PI / 2;
+    for (let i = 0; i < 48; i++) {
+      const a = (i * Math.PI) / 24;
+      box(
+        3.15 * Math.sin(a),
+        2.102,
+        2 + 3.15 * Math.cos(a),
+        0.04,
+        0.01,
+        i % 6 ? 0.12 : 0.28,
+        ink,
+      ).rotation.y = a;
+    }
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 3; i++)
+        box(s * 0.46, 2.02, -2 - i * 0.82, 1.2, 0.018, 0.3, green).rotation.y =
+          -s * 0.56;
+      for (const z of [-4, 1, 6]) {
+        box(6.35 * s, 2.08, z, 0.73, 0.16, 0.73, ink);
+        disc(6.35 * s, 2.58, z, 0.17, 1, orange);
+        disc(6.35 * s, 2.84, z, 0.18, 0.15, white);
+      }
+      box(6.35 * s, 2.99, 1, 0.1, 0.1, 10, ink);
+      box(6.35 * s, 2.58, 1, 0.06, 0.06, 10, gray);
+      box(5.6 * s, 2.01, 1, 0.08, 0.015, 11, green);
+    }
+  }
+  batch();
+}
+section();
+for (const [x, y, z] of hooks) {
+  disc(x, y / 2, z, 0.14, y, ink);
+  disc(x, y - 0.45, z, 0.25, 0.42, white);
+  mesh(ball, orange, x, y, z, group).scale.setScalar(0.57);
+  hoop(x, y, z, 0.68, 0.08, orange);
+}
+batch();
+const fans = rotors.map(([x, y, z]) => {
+  const g = section();
+  g.position.set(x, y, z);
+  box(0, 0, 0, 9.6, 0.72, 0.76, orange);
+  for (const s of [-1, 1])
+    for (let i = 0; i < 3; i++)
+      box(s * (4.45 - i * 0.64), 0, 0, 0.29, 0.74, 0.78, white);
+  disc(0, -y / 2, 0, 0.64, y + 1, ink);
+  disc(0, 0.55, 0, 0.48, 0.14, green);
+  batch();
+  return g;
+});
+const loops = rings.map(([x, y, z]) => {
+  const g = section();
+  g.position.set(x, y, z);
+  hoop(0, 0, 0, 1.91, 0.18, green);
+  for (let j = 0; j < 4; j++) {
+    let a = (j * Math.PI) / 2;
+    box(
+      1.93 * Math.sin(a),
+      1.93 * Math.cos(a),
+      0,
+      0.34,
+      0.44,
+      0.4,
+      white,
+    ).rotation.z = -a;
+  }
+  batch();
+  return g;
+});
+const sign = section();
+sign.position.set(...goal);
+box(0, 0, 0, 7.5, 4.8, 0.56, ink);
+box(0, 0, 0.3, 7.26, 4.56, 0.12, white);
+box(0, 0, 0.38, 7, 4.28, 0.08, 0x00975b);
+box(-0.75, 0, 0.445, 3.28, 3.85, 0.03, white);
+box(2, 0, 0.46, 2.28, 0.36, 0.06);
+for (const s of [-1, 1])
+  box(2.69, 0.45 * s, 0.46, 1.52, 0.38, 0.06).rotation.z = (-s * Math.PI) / 4;
+batch();
+const skin = mat(0x009f56);
+skin.roughness = 0.31;
+const flat = new T.MeshBasicMaterial({ color: 0x00884e, fog: false });
+const points = pose.map((_, i) => mesh(ball, skin));
+const limbs = edges.map(() => mesh(cylinder, skin));
+const trail = Array.from({ length: 23 }, (_, i) =>
+  mesh(ball, new T.MeshBasicMaterial({ color: i % 2 ? 0xffffff : 0x00cc78 })),
+);
+for (const m of trail) m.castShadow = false;
+const marker = mesh(
+  new T.RingGeometry(0.8, 1.03, 40),
+  new T.MeshBasicMaterial({ color: 0x00885a, side: T.DoubleSide }),
+);
+marker.rotation.x = -Math.PI / 2;
+marker.castShadow = false;
+const shadow = discShadow();
+function discShadow() {
+  const m = mesh(
+    new T.CircleGeometry(1, 32),
+    new T.MeshBasicMaterial({
+      color: 0x143539,
+      transparent: true,
+      opacity: 0.2,
+    }),
+  );
+  m.rotation.x = -Math.PI / 2;
+  m.castShadow = false;
+  return m;
+}
+const temp = new V(),
+  up = new V(0, 1, 0),
+  focus = new V(0, 3.1, 2);
+const fx = Array.from({ length: 48 }, () => {
+  const m = mesh(cube, white);
+  m.visible = false;
+  m.castShadow = false;
+  return { m, v: new V(), life: 0 };
+});
+let cursor = 0;
+export function burst(p, count = 12) {
+  for (let i = 0; i < count; i++) {
+    const f = fx[cursor++ % fx.length];
+    f.life = 0.4 + Math.random() * 0.5;
+    f.m.visible = true;
+    f.m.position.copy(p);
+    f.m.material.color.set([white, green, orange][i % 3]);
+    f.v
+      .set(Math.random() - 0.5, Math.random(), Math.random() - 0.5)
+      .multiplyScalar(10);
+  }
+}
+let look = new V(),
+  ratio;
+export function resize(scale = 1) {
+  ratio =
+    Math.min(
+      devicePixelRatio,
+      1.75,
+      Math.sqrt(2100000 / (innerWidth * innerHeight)),
+    ) * scale;
+  if (scale < 0.9 && sun.shadow.mapSize.x > 1024) {
+    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.map?.dispose();
+    sun.shadow.map = null;
+  }
+  renderer.setPixelRatio(ratio);
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+}
+resize();
+// Keep a short history in world space so the streak bends around impacts.
+const path = Array.from({ length: 12 }, () => new V());
+const streak = path.map((_, i) => {
+  const m = mesh(
+    ball,
+    new T.MeshBasicMaterial({
+      color: 0x00d785,
+      transparent: true,
+      opacity: 0.34 * (1 - i / path.length),
+      depthWrite: false,
+    }),
+  );
+  m.castShadow = false;
+  return m;
+});
+let pathTime = 0;
+const joints = pose.map(() => new V());
+export function render(game, aim, elapsed, win, delta) {
+  const { p, nodes } = game;
+  pathTime += delta;
+  const flying = !aim && !win && game.v.length() > 12;
+  if (!flying) path.forEach((v) => v.copy(p));
+  if (pathTime > 1 / 60) {
+    path.unshift(path.pop().copy(p));
+    pathTime = 0;
+  }
+  streak.forEach((m, i) => {
+    m.visible = flying;
+    m.position.copy(path[i]);
+    m.scale.setScalar(0.21 * (1 - i / path.length));
+  });
+  const finish = Math.min(1, win * 1.6);
+  for (const m of [...points, ...limbs]) {
+    m.material = finish === 1 ? flat : skin;
+    m.castShadow = finish !== 1;
+  }
+  for (let i = 0; i < nodes.length; i++) {
+    const pos = tension(joints[i].copy(nodes[i].p), i, aim);
+    if (win)
+      pos.lerp(
+        temp
+          .fromArray(pose[i])
+          .multiplyScalar(1.12)
+          .add(sign.position)
+          .add(new V(-0.78, -0.28, 0.64)),
+        finish,
+      );
+    points[i].position.copy(pos);
+    points[i].scale.setScalar(i === 2 ? 0.395 : i < 2 ? 0.262 : 0.16);
+  }
+  edges.forEach(([a, b], i) => {
+    const m = limbs[i],
+      d = temp.subVectors(joints[b], joints[a]),
+      r = i === 0 ? 0.262 : i === 1 ? 0.115 : 0.16;
+    m.scale.set(r, d.length(), r);
+    m.quaternion.setFromUnitVectors(up, d.normalize());
+    m.position.lerpVectors(joints[a], joints[b], 0.5);
+  });
+  const h = surface(p);
+  shadow.visible = !win;
+  shadow.position.set(p.x, h + 0.17, p.z);
+  shadow.scale.set(0.95, 0.48, 1);
+  marker.visible = false;
+  let landed = false,
+    endTime = 0;
+  trail.forEach((m, i) => {
+    m.visible = !!aim && !landed;
+    if (!m.visible) return;
+    const t = i * 0.075;
+    m.position.copy(p).addScaledVector(aim, t);
+    m.position.y -= (gravity * t * t) / 2;
+    const ground = surface(m.position);
+    endTime = t;
+    if (m.position.y <= ground + 1.09 && t > 0.12) {
+      landed = true;
+      m.visible = false;
+      marker.visible = true;
+      marker.position.copy(m.position);
+      marker.position.y = ground + 0.18;
+    }
+    m.scale.setScalar(0.15 - i * 0.002);
+  });
+  for (const f of fx)
+    if (f.life > 0) {
+      f.life -= delta;
+      f.v.y -= 15 * delta;
+      f.m.position.addScaledVector(f.v, delta);
+      f.m.rotation.x += delta * 8;
+      f.m.rotation.z += delta * 5;
+      f.m.scale.set(0.19, 0.32, 0.08).multiplyScalar(Math.max(0, f.life * 2));
+      f.m.visible = f.life > 0;
+    }
+  fans.forEach((m) => (m.rotation.y = game.time * 2));
+  loops.forEach((m, i) => {
+    m.visible = !game.found.has(i);
+    m.rotation.y = Math.sin(elapsed * 1.4 + i) * 0.32;
+  });
+  focus.lerp(p, 1 - Math.exp(-delta * 10));
+  const portrait = camera.aspect < 0.85;
+  const distance = (portrait ? 13 : 10) + Math.min(6, game.v.length() * 0.22);
+  const zoom = aim
+    ? Math.min(
+        46,
+        Math.max(Math.hypot(aim.x, aim.z), Math.abs(aim.x) / camera.aspect) *
+          endTime *
+          0.94,
+      )
+    : 0;
+  const target = temp.copy(focus);
+  target.y = focus.y * 0.88 + 0.4;
+  const blend = camera.position.lengthSq() ? 1 - Math.exp(-delta * 8) : 1;
+  if (aim) {
+    target.x += aim.x * endTime * 0.27;
+    target.z += aim.z * endTime * (aim.z > 0 ? 0.56 : 0.25);
+  }
+  camera.position.lerp(
+    target
+      .clone()
+      .add(new V(0, distance * 0.52 + (aim ? 4 + zoom : 0), distance)),
+    blend,
+  );
+  target.z -= aim ? 0 : 2.8;
+  target.y += 0.5;
+  look.lerp(target, blend);
+  target.copy(look);
+  if (win) {
+    camera.position.lerp(
+      new V(10, 5.5, -56 + Math.max(10.5, 10.2 / camera.aspect)),
+      finish,
+    );
+    target.lerp(sign.position, finish);
+    if (!portrait) target.y -= 0.65 * finish;
+  }
+  camera.lookAt(target);
+  for (const { part, b } of occluders) {
+    const dz = b.z - b.d / 2 - p.z;
+    const slope =
+      (camera.position.y - p.y) / Math.max(1, camera.position.z - p.z);
+    part.visible = !(
+      Math.abs(p.x - b.x) < b.w / 2 + 1 &&
+      dz > -0.9 &&
+      dz < camera.position.z - p.z &&
+      b.top > p.y + dz * slope - 0.3
+    );
+  }
+  sign.visible = p.z > -57 || !!win || Math.abs(p.x - 10) > 4.5 || !!aim;
+  renderer.render(scene, camera);
+}

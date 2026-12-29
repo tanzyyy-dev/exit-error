@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"
+    />
+    <meta name="theme-color" content="#d5efee" />
+    <title>EXIT ERROR</title>
+    <link rel="stylesheet" href="./src/style.css" />
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <header>
+      <h1><i></i>EXIT <em>ERROR</em></h1>
+      <nav>
+        <button id="audio" aria-label="音を切り替え">
+          <svg viewBox="0 0 24 24">
+            <path d="M3 9h4l5-5v16l-5-5H3Z" fill="currentColor" />
+            <path d="M16 8q4 4 0 8M19 5q7 7 0 14" />
+          </svg>
+        </button>
+        <button id="reset" aria-label="スタート地点に戻る">
+          <svg viewBox="0 0 24 24">
+            <path d="M4 4v6h6M4 10a8.3 8.3 0 1 1 1 7" />
+          </svg>
+        </button>
+        <button id="help" aria-label="遊び方">?</button>
+      </nav>
+    </header>
+    <footer>
+      <div class="pill">
+        <b id="shots">00</b><small>SHOTS</small><span class="ring"></span
+        ><b id="count">0/9</b>
+      </div>
+      <div id="compass" class="pill">
+        <span id="arrow">↑</span> EXIT <strong></strong>
+      </div>
+    </footer>
+    <div id="hint">
+      <svg viewBox="0 0 24 24">
+        <path d="M12 7v14m-5-5 5 5 5-5" />
+        <circle cx="12" cy="5" r="3" /></svg
+      ><span>引っぱって、はなす</span>
+    </div>
+    <div id="toast"></div>
+    <dialog>
+      <h2>EXIT <em>ERROR</em></h2>
+      <p>標識から飛び出した人を、空の非常口まで連れ戻そう。</p>
+      <p>
+        <b>どこでもドラッグ</b
+        >　飛びたい方向と逆に引き、離して発射。長く引くほど遠くへ。空中でもつかめます。
+      </p>
+      <p>
+        <b>緑のリング</b
+        >は寄り道のお楽しみ。オレンジのフックは手足が伸びると自動で外れます。
+      </p>
+      <p>
+        右下の矢印を頼りに看板へ飛び込もう。困ったら右上の ↺
+        で出発地点に戻れます。
+      </p>
+      <button id="close">プレイに戻る</button>
+    </dialog>
+    <section hidden>
+      <h2>帰還完了</h2>
+      <p></p>
+      <small></small><button id="again">もう一度飛ぶ　↗</button>
+    </section>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
