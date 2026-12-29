@@ -1,5 +1,5 @@
 import { Vector3 as V } from "three";
-import { blocks, world } from "./world.js";
+import { world } from "./world.js";
 export const dt = 1 / 120,
   gravity = 24;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -9,8 +9,10 @@ const axis = new V(0, 0, 1),
   n = new V();
 const chest = new V(),
   sideways = new V(),
-  offset = new V(),
+  impulse = new V(),
   forward = new V(0, 0, 1);
+// The full nine-ring silhouette stays smaller per side than the head.
+const bustRadius = (count) => (count ? 0.094 + 0.029 * Math.min(count, 9) : 0);
 export const pose = [
   [0, 0, 0],
   [0.32, 0.88, 0],
@@ -54,7 +56,7 @@ export function tension(point, i, aim) {
   point.y -= ((0.15 * aim.length()) / 22) * weight;
   return point;
 }
-export function surface(p) {
+export function surface(p, blocks = world.blocks) {
   let h = 0;
   for (const b of blocks)
     if (Math.abs(p.x - b.x) <= b.w / 2 && Math.abs(p.z - b.z) <= b.d / 2)
@@ -74,7 +76,13 @@ export class Game {
     this.nodes = pose.map(() => ({ p: new V(), v: new V() }));
     this.p = this.nodes[0].p;
     this.v = this.nodes[0].v;
-    this.bust = [-1, 1].map((side) => ({ side, p: new V(), v: new V() }));
+    this.lastVelocity = new V();
+    this.bust = [-1, 1].map((side) => ({
+      side,
+      p: new V(),
+      v: new V(),
+      lag: new V(),
+    }));
     this.reset();
   }
   reset(x = 0, y = 3.1, z = 2) {
@@ -83,8 +91,10 @@ export class Game {
     for (const lobe of this.bust) {
       lobe.p.copy(this.p);
       lobe.v.setScalar(0);
+      lobe.lag.setScalar(0);
     }
-    this.radius = this.found.size ? 0.26 + 0.089 * this.found.size : 0;
+    this.radius = bustRadius(this.found.size);
+    this.lastVelocity.setScalar(0);
     this.nodes.forEach(({ p, v }, i) => {
       if (i) p.copy(this.p).add(tmp.fromArray(pose[i]));
       v.setScalar(0);
@@ -99,6 +109,7 @@ export class Game {
     this.relay = 0;
     this.pin = null;
     this.rest = true;
+    this.stepBust();
   }
   launch(v) {
     if (this.won) return;
@@ -221,36 +232,40 @@ export class Game {
     this.rest = false;
     this.event("boost");
   }
-  // Two independently damped masses trail the torso and overshoot on a pickup.
+  // Integrate motion relative to the torso. A rebound leaves the mass
+  // travelling in its old direction. Constant speed adds no excitation.
   stepBust() {
+    impulse.subVectors(this.lastVelocity, this.v);
+    this.lastVelocity.copy(this.v);
     if (!this.found.size) return;
-    const count = this.found.size;
-    const target = 0.26 + 0.089 * count;
-    const growing = this.radius === 0;
-    this.radius += (target - this.radius) * 0.13;
+    this.radius +=
+      (bustRadius(this.found.size) - this.radius) * (1 - Math.exp(-8 * dt));
+    const r = this.radius,
+      maturity = clamp((r - 0.12) / 0.235, 0, 1);
     const shoulder = this.nodes[1].p;
-    const anchor = chest.copy(this.p).lerp(shoulder, 0.69);
+    const anchor = chest.copy(this.p).lerp(shoulder, 0.68);
     const across = sideways
       .copy(shoulder)
       .sub(this.p)
       .cross(forward)
       .normalize();
-    for (const b of this.bust) {
-      const center = tmp
-        .copy(anchor)
-        .addScaledVector(across, b.side * this.radius * 0.81);
-      center.z += this.radius * 0.64;
-      if (growing) b.p.copy(center);
-      const lag = offset.copy(b.p).sub(center);
-      b.v
-        .addScaledVector(lag, (-dt * (172 + b.side * 18)) / (1 + 0.08 * count))
-        .lerp(this.v, 0.049);
-      b.p.addScaledVector(b.v, dt);
-      // Limit extension to keep the chest attached even after a reversal.
-      b.p
-        .sub(center)
-        .clampLength(0, this.radius * 0.82)
-        .add(center);
+    const travel = r * (0.12 + 0.45 * maturity);
+    for (const { side, p, v, lag } of this.bust) {
+      const omega = (26 - 11 * maturity) * (1 + side * 0.035);
+      const damping = 0.75 - maturity * 0.48;
+      v.addScaledVector(impulse, 0.023 + 0.125 * maturity)
+        .addScaledVector(lag, -omega * omega * dt)
+        .multiplyScalar(Math.exp(-2 * damping * omega * dt));
+      // Stretch most vertically, keep both sides close to the ribcage.
+      lag.addScaledVector(v, dt);
+      if (lag.lengthSq() > travel * travel) {
+        lag.setLength(travel);
+        v.addScaledVector(lag, -Math.max(0, v.dot(lag)) / (travel * travel));
+      }
+      p.copy(anchor).addScaledVector(across, side * r * 0.82);
+      p.x += lag.x * 0.56;
+      p.y += lag.y - r * 0.12;
+      p.z += 0.16 + r * 0.33 + lag.z * 0.38;
     }
   }
   step() {
@@ -398,8 +413,6 @@ export class Game {
     rings.forEach((r, i) => {
       if (!this.found.has(i) && tmp.fromArray(r).distanceTo(p) < 2.65) {
         this.found.add(i);
-        for (const b of this.bust)
-          b.v.copy(v).addScaledVector(up, 6 + b.side * 2);
         this.event("ring");
       }
     });

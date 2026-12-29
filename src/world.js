@@ -1,7 +1,6 @@
 // A stage number is a permalink, including for the offline build.
-export const seed = Number(
-  /^#stage=(\d{1,5})$/.exec(globalThis.location?.hash)?.[1] || 0,
-);
+export const stageFromHash = () =>
+  Number(/^#stage=(\d{1,5})$/.exec(globalThis.location?.hash)?.[1] || 0);
 export function generate(id) {
   let state = id;
   function random() {
@@ -178,8 +177,7 @@ export function generate(id) {
     : null;
   return { blocks, hooks, rotors, rings, goal, bumper };
 }
-export const world = generate(seed);
-export const { blocks, hooks, rotors, rings, goal, bumper } = world;
+export const world = generate(0);
 export function nextStage(current) {
   const here = generate(current).goal;
   const first = 1 + Math.floor(Math.random() * 99999);

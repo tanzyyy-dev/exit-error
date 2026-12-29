@@ -1,7 +1,7 @@
 import { jointRadius, limbRadius } from "./result.js";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { blocks, rotors, hooks, rings, goal, bumper } from "./world.js";
+
 import { edges, pose, surface, gravity, tension } from "./physics.js";
 const V = T.Vector3,
   white = 0xf8faf8,
@@ -111,12 +111,14 @@ function batch() {
       group,
     );
 }
-function section() {
+const city = new T.Group();
+scene.add(city);
+function section(parent = city) {
   group = new T.Group();
-  scene.add(group);
+  parent.add(group);
   return group;
 }
-section();
+section(scene);
 for (let i = 0; i < 90; i++) {
   const x = Math.sin(i * 73) * (45 + (i % 9) * 4),
     z = -26 + Math.cos(i * 73) * (57 + (i % 7) * 5);
@@ -127,182 +129,203 @@ for (let i = 0; i < 90; i++) {
 }
 batch();
 group.children[0].castShadow = group.children[0].receiveShadow = false;
-const occluders = [];
-for (const b of blocks) {
-  const { x, z, w, d, top: h, type } = b;
-  const part = section();
-  if (type !== "floor") occluders.push({ b, part });
-  box(
-    x,
-    h / 2 - 0.5,
-    z,
-    w,
-    h + 1,
-    d,
-    type === "bounce" || type === "wall"
-      ? green
-      : type === "floor"
-        ? 0xd9e2e4
-        : white,
-  );
-  if (
-    type === "floor" ||
-    type === "start" ||
-    type === "deck" ||
-    Number(type) ||
-    type === "exit"
-  ) {
-    for (let i = 2; i < w; i += 2)
-      box(x - w / 2 + i, h + 0.003, z, 0.014, 0.006, d, gray);
-    for (let i = 2; i < d; i += 2)
-      box(x, h + 0.003, z - d / 2 + i, w, 0.006, 0.014, gray);
-  }
-  if (type === "wall") {
-    for (const height of [h * 0.22, h * 0.72])
-      box(x, height, z, w + 0.04, 0.11, d + 0.04, white);
-    box(x, h, z, w + 0.02, 0.12, d + 0.02, ink);
-    for (let a = -Math.max(w, d) / 2 + 2; a < Math.max(w, d) / 2; a += 4) {
-      box(
-        x + (w > d ? a : 0),
-        h + 0.08,
-        z + (w < d ? a : 0),
-        w > d ? 0.6 : w,
-        0.08,
-        w < d ? 0.6 : d,
-        green,
-      );
-    }
-  } else if (type === "bounce" || type === "pad") {
-    box(x, h + 0.04, z, w, 0.08, d, ink);
-    box(x, h + 0.09, z, w - 0.23, 0.1, d - 0.23, green);
-    print(
-      x,
-      h + 0.16,
-      z,
-      Math.min(4, w),
-      Math.min(3, d),
-      "»",
-      "#fff",
-      null,
-      true,
-    );
-    if (type === "bounce")
-      for (let i = 0; i < 3; i++)
-        box(x, h * (0.2 + i * 0.3), z, w + 0.035, 0.085, d + 0.035, white);
-  } else if (type !== "floor") {
-    box(x, h - 0.29, z, w + 0.04, 0.12, d + 0.04, gray);
-    if (Number(type)) {
-      box(x, h * 0.45, z + d / 2 + 0.02, w, 0.22, 0.06, green);
-      box(x, h * 0.48, z + d / 2 + 0.07, 4, h * 0.79, 0.12, white);
-      print(x, h * 0.48, z + d / 2 + 0.15, 4, h * 0.72, type);
-      for (let i = -1; i <= 1; i++)
-        box(x + i * 1.1, h + 0.45, z - d / 2 + 0.55, 0.2, 0.9, 0.2, ink);
-      box(x, h + 0.9, z - d / 2 + 0.55, 2.5, 0.13, 0.2, orange);
-    }
-  }
-  if (type === "start") {
-    for (const [y, r, col] of [
-      [2.03, 3.44, green],
-      [2.07, 3.31, white],
-    ])
-      mesh(new T.CylinderGeometry(r, r, 0.05, 80), col, 0, y, 2, group);
-    hoop(0, 2.105, 2, 2.97, 0.018, 0x8ea9a5).rotation.x = Math.PI / 2;
-    for (let i = 0; i < 48; i++) {
-      const a = (i * Math.PI) / 24;
-      box(
-        3.15 * Math.sin(a),
-        2.102,
-        2 + 3.15 * Math.cos(a),
-        0.04,
-        0.01,
-        i % 6 ? 0.12 : 0.28,
-        ink,
-      ).rotation.y = a;
-    }
-    for (const s of [-1, 1]) {
-      for (let i = 0; i < 3; i++)
-        box(s * 0.46, 2.02, -2 - i * 0.82, 1.2, 0.018, 0.3, green).rotation.y =
-          -s * 0.56;
-      for (const z of [-4, 1, 6]) {
-        box(6.35 * s, 2.08, z, 0.73, 0.16, 0.73, ink);
-        disc(6.35 * s, 2.58, z, 0.17, 1, orange);
-        disc(6.35 * s, 2.84, z, 0.18, 0.15, white);
-      }
-      box(6.35 * s, 2.99, 1, 0.1, 0.1, 10, ink);
-      box(6.35 * s, 2.58, 1, 0.06, 0.06, 10, gray);
-      box(5.6 * s, 2.01, 1, 0.08, 0.015, 11, green);
-    }
-  }
-  batch();
-}
-const posts = section();
-for (const [x, y, z] of hooks) {
-  disc(x, y / 2, z, 0.14, y, ink);
-  disc(x, y - 0.45, z, 0.25, 0.42, white);
-  mesh(ball, orange, x, y, z, group).scale.setScalar(0.57);
-  hoop(x, y, z, 0.68, 0.08, orange);
-}
-batch();
-const fans = rotors.map(([x, y, z]) => {
-  const g = section();
-  g.position.set(x, y, z);
-  box(0, 0, 0, 9.6, 0.72, 0.76, orange);
-  for (const s of [-1, 1])
-    for (let i = 0; i < 3; i++)
-      box(s * (4.45 - i * 0.64), 0, 0, 0.29, 0.74, 0.78, white);
-  disc(0, -y / 2, 0, 0.64, y + 1, ink);
-  disc(0, 0.55, 0, 0.48, 0.14, green);
-  batch();
-  return g;
-});
-const loops = rings.map(([x, y, z], i) => {
-  const g = section();
-  g.position.set(x, y, z);
-  const gold = i === 0 || i === 6;
-  hoop(0, 0, 0, 1.91, 0.18, gold ? 0xffa000 : green);
-  if (gold) {
-    hoop(0, 0, 0, 0.67, 0.046, 0xffb000);
-    hoop(0, 0, 0, 2.2, 0.042, 0xffb000);
-  }
-  for (let j = 0; j < 4; j++) {
-    let a = (j * Math.PI) / 2;
-    box(
-      1.93 * Math.sin(a),
-      1.93 * Math.cos(a),
-      0,
-      0.34,
-      0.44,
-      0.4,
-      white,
-    ).rotation.z = -a;
-  }
-  batch();
-  return g;
-});
-const reflector = section();
-if (bumper) {
-  const { x, y, z, r } = bumper;
-  reflector.position.set(x, y, z);
-  reflector.rotation.y = Math.atan2(-x, 2 - z);
-  mesh(new T.SphereGeometry(r, 40, 24), orange, 0, 0, 0, reflector);
-  for (const f of [0.26, 0.64, 0.92]) {
-    hoop(0, 0, r * Math.sqrt(1 - f * f), r * f, 0.13, white);
-  }
-  for (const f of [-0.24, 0.24])
-    hoop(0, 0, r * f, r * Math.sqrt(1 - f * f), 0.12, ink);
-  batch();
-}
 const sightline = new T.Line3();
-const sign = section();
-sign.position.set(...goal);
-box(0, 0, 0, 7.5, 4.8, 0.56, ink);
-box(0, 0, 0.3, 7.26, 4.56, 0.12, white);
-box(0, 0, 0.38, 7, 4.28, 0.08, 0x00975b);
-box(-0.75, 0, 0.445, 3.28, 3.85, 0.03, white);
-box(2, 0, 0.46, 2.28, 0.36, 0.06);
-for (const s of [-1, 1])
-  box(2.69, 0.45 * s, 0.46, 1.52, 0.38, 0.06).rotation.z = (-s * Math.PI) / 4;
-batch();
+let scenery;
+function buildCity(stage) {
+  // Only batched city geometry and its printed labels belong to this stage.
+  city.traverse((m) => {
+    if (!m.isMesh) return;
+    m.material.map?.dispose();
+    m.material.dispose();
+    m.geometry.dispose();
+  });
+  city.clear();
+  const { blocks, rotors, hooks, rings, goal, bumper } = stage;
+  const occluders = [];
+  for (const b of blocks) {
+    const { x, z, w, d, top: h, type } = b;
+    const part = section();
+    if (type !== "floor") occluders.push({ b, part });
+    box(
+      x,
+      h / 2 - 0.5,
+      z,
+      w,
+      h + 1,
+      d,
+      type === "bounce" || type === "wall"
+        ? green
+        : type === "floor"
+          ? 0xd9e2e4
+          : white,
+    );
+    if (
+      type === "floor" ||
+      type === "start" ||
+      type === "deck" ||
+      Number(type) ||
+      type === "exit"
+    ) {
+      for (let i = 2; i < w; i += 2)
+        box(x - w / 2 + i, h + 0.003, z, 0.014, 0.006, d, gray);
+      for (let i = 2; i < d; i += 2)
+        box(x, h + 0.003, z - d / 2 + i, w, 0.006, 0.014, gray);
+    }
+    if (type === "wall") {
+      for (const height of [h * 0.22, h * 0.72])
+        box(x, height, z, w + 0.04, 0.11, d + 0.04, white);
+      box(x, h, z, w + 0.02, 0.12, d + 0.02, ink);
+      for (let a = -Math.max(w, d) / 2 + 2; a < Math.max(w, d) / 2; a += 4) {
+        box(
+          x + (w > d ? a : 0),
+          h + 0.08,
+          z + (w < d ? a : 0),
+          w > d ? 0.6 : w,
+          0.08,
+          w < d ? 0.6 : d,
+          green,
+        );
+      }
+    } else if (type === "bounce" || type === "pad") {
+      box(x, h + 0.04, z, w, 0.08, d, ink);
+      box(x, h + 0.09, z, w - 0.23, 0.1, d - 0.23, green);
+      print(
+        x,
+        h + 0.16,
+        z,
+        Math.min(4, w),
+        Math.min(3, d),
+        "»",
+        "#fff",
+        null,
+        true,
+      );
+      if (type === "bounce")
+        for (let i = 0; i < 3; i++)
+          box(x, h * (0.2 + i * 0.3), z, w + 0.035, 0.085, d + 0.035, white);
+    } else if (type !== "floor") {
+      box(x, h - 0.29, z, w + 0.04, 0.12, d + 0.04, gray);
+      if (Number(type)) {
+        box(x, h * 0.45, z + d / 2 + 0.02, w, 0.22, 0.06, green);
+        box(x, h * 0.48, z + d / 2 + 0.07, 4, h * 0.79, 0.12, white);
+        print(x, h * 0.48, z + d / 2 + 0.15, 4, h * 0.72, type);
+        for (let i = -1; i <= 1; i++)
+          box(x + i * 1.1, h + 0.45, z - d / 2 + 0.55, 0.2, 0.9, 0.2, ink);
+        box(x, h + 0.9, z - d / 2 + 0.55, 2.5, 0.13, 0.2, orange);
+      }
+    }
+    if (type === "start") {
+      for (const [y, r, col] of [
+        [2.03, 3.44, green],
+        [2.07, 3.31, white],
+      ])
+        mesh(new T.CylinderGeometry(r, r, 0.05, 80), col, 0, y, 2, group);
+      hoop(0, 2.105, 2, 2.97, 0.018, 0x8ea9a5).rotation.x = Math.PI / 2;
+      for (let i = 0; i < 48; i++) {
+        const a = (i * Math.PI) / 24;
+        box(
+          3.15 * Math.sin(a),
+          2.102,
+          2 + 3.15 * Math.cos(a),
+          0.04,
+          0.01,
+          i % 6 ? 0.12 : 0.28,
+          ink,
+        ).rotation.y = a;
+      }
+      for (const s of [-1, 1]) {
+        for (let i = 0; i < 3; i++)
+          box(
+            s * 0.46,
+            2.02,
+            -2 - i * 0.82,
+            1.2,
+            0.018,
+            0.3,
+            green,
+          ).rotation.y = -s * 0.56;
+        for (const z of [-4, 1, 6]) {
+          box(6.35 * s, 2.08, z, 0.73, 0.16, 0.73, ink);
+          disc(6.35 * s, 2.58, z, 0.17, 1, orange);
+          disc(6.35 * s, 2.84, z, 0.18, 0.15, white);
+        }
+        box(6.35 * s, 2.99, 1, 0.1, 0.1, 10, ink);
+        box(6.35 * s, 2.58, 1, 0.06, 0.06, 10, gray);
+        box(5.6 * s, 2.01, 1, 0.08, 0.015, 11, green);
+      }
+    }
+    batch();
+  }
+  const posts = section();
+  for (const [x, y, z] of hooks) {
+    disc(x, y / 2, z, 0.14, y, ink);
+    disc(x, y - 0.45, z, 0.25, 0.42, white);
+    mesh(ball, orange, x, y, z, group).scale.setScalar(0.57);
+    hoop(x, y, z, 0.68, 0.08, orange);
+  }
+  batch();
+  const fans = rotors.map(([x, y, z]) => {
+    const g = section();
+    g.position.set(x, y, z);
+    box(0, 0, 0, 9.6, 0.72, 0.76, orange);
+    for (const s of [-1, 1])
+      for (let i = 0; i < 3; i++)
+        box(s * (4.45 - i * 0.64), 0, 0, 0.29, 0.74, 0.78, white);
+    disc(0, -y / 2, 0, 0.64, y + 1, ink);
+    disc(0, 0.55, 0, 0.48, 0.14, green);
+    batch();
+    return g;
+  });
+  const loops = rings.map(([x, y, z], i) => {
+    const g = section();
+    g.position.set(x, y, z);
+    const gold = i === 0 || i === 6;
+    hoop(0, 0, 0, 1.91, 0.18, gold ? 0xffa000 : green);
+    if (gold) {
+      hoop(0, 0, 0, 0.67, 0.046, 0xffb000);
+      hoop(0, 0, 0, 2.2, 0.042, 0xffb000);
+    }
+    for (let j = 0; j < 4; j++) {
+      let a = (j * Math.PI) / 2;
+      box(
+        1.93 * Math.sin(a),
+        1.93 * Math.cos(a),
+        0,
+        0.34,
+        0.44,
+        0.4,
+        white,
+      ).rotation.z = -a;
+    }
+    batch();
+    return g;
+  });
+  const reflector = section();
+  if (bumper) {
+    const { x, y, z, r } = bumper;
+    reflector.position.set(x, y, z);
+    reflector.rotation.y = Math.atan2(-x, 2 - z);
+    mesh(new T.SphereGeometry(r, 40, 24), orange, 0, 0, 0, reflector);
+    for (const f of [0.26, 0.64, 0.92]) {
+      hoop(0, 0, r * Math.sqrt(1 - f * f), r * f, 0.13, white);
+    }
+    for (const f of [-0.24, 0.24])
+      hoop(0, 0, r * f, r * Math.sqrt(1 - f * f), 0.12, ink);
+    batch();
+  }
+
+  const sign = section();
+  sign.position.set(...goal);
+  box(0, 0, 0, 7.5, 4.8, 0.56, ink);
+  box(0, 0, 0.3, 7.26, 4.56, 0.12, white);
+  box(0, 0, 0.38, 7, 4.28, 0.08, 0x00975b);
+  box(-0.75, 0, 0.445, 3.28, 3.85, 0.03, white);
+  box(2, 0, 0.46, 2.28, 0.36, 0.06);
+  for (const s of [-1, 1])
+    box(2.69, 0.45 * s, 0.46, 1.52, 0.38, 0.06).rotation.z = (-s * Math.PI) / 4;
+  batch();
+  return { stage, occluders, posts, fans, loops, reflector, sign };
+}
 const skin = mat(0x009f56);
 skin.roughness = 0.31;
 const flat = new T.MeshBasicMaterial({ color: 0x00884e, fog: false });
@@ -395,6 +418,17 @@ let pathTime = 0;
 const joints = points.map(() => new V());
 const standard = new V();
 export function render(game, aim, elapsed, win, delta, intro = 3) {
+  if (scenery?.stage !== game.stage) {
+    scenery = buildCity(game.stage);
+    camera.position.setScalar(0);
+    focus.copy(game.p);
+    for (const f of fx) {
+      f.life = 0;
+      f.m.visible = false;
+    }
+  }
+  const { occluders, posts, fans, loops, reflector, sign } = scenery;
+  const { goal, bumper, blocks } = game.stage;
   const tour = intro < 2.8;
   const { p, nodes } = game;
   pathTime += delta;
@@ -444,7 +478,7 @@ export function render(game, aim, elapsed, win, delta, intro = 3) {
     m.quaternion.setFromUnitVectors(up, d.normalize());
     m.position.lerpVectors(joints[a], joints[b], 0.5);
   });
-  const h = surface(p);
+  const h = surface(p, blocks);
   shadow.visible = !win;
   shadow.position.set(p.x, h + 0.17, p.z);
   shadow.scale.set(0.95, 0.48, 1);
@@ -466,7 +500,7 @@ export function render(game, aim, elapsed, win, delta, intro = 3) {
       endTime = t;
       return;
     }
-    const ground = surface(m.position);
+    const ground = surface(m.position, blocks);
     endTime = t;
     if (m.position.y <= ground + 1.09 && t > 0.12) {
       landed = true;

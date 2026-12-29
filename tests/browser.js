@@ -229,7 +229,10 @@ try {
       const png = await readFile(path);
       assert.equal(png.readUInt32BE(16), 1080);
       assert.equal(png.readUInt32BE(20), 1260);
-      await page.locator("section .shuffle").click();
+      const clock = await page.evaluateHandle(() => window.meter.context);
+      const next = page.locator("section .shuffle");
+      if (mobile) await next.tap();
+      else await next.click();
       await page.waitForFunction(
         () =>
           document
@@ -240,6 +243,17 @@ try {
       );
       await page.waitForTimeout(500);
       await snap(mobile ? "phone-shuffle" : "shuffle");
+      // Sample the new city's music before any further gesture, after the fanfare.
+      await page.evaluate(() => {
+        window.peak = 0;
+      });
+      await page.waitForTimeout(850);
+      const musicPeak = await page.evaluate((ctx) => {
+        if (ctx !== window.meter.context || ctx.state !== "running") return 0;
+        return window.peak;
+      }, clock);
+      assert.ok(musicPeak > 0.005 && musicPeak < 1);
+      console.log("next city music peak", musicPeak);
       console.log("ace + shuffle", await page.locator("#stage").innerText());
       const id = Number(new URL(page.url()).hash.slice(7));
       const stage = generate(id);

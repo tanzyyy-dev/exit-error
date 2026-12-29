@@ -168,7 +168,11 @@ test("ring pickups grow the paired springs and the stamp freezes the final propo
   game.launch(shot(-2 / 14, -1));
   advance(game, 125);
   const first = game.radius;
-  assert.ok(first > 0.3 && game.bust[0].p.distanceTo(game.bust[1].p) > 0.1);
+  assert.ok(
+    first > 0.1 &&
+      first < 0.13 &&
+      game.bust[0].p.distanceTo(game.bust[1].p) > 0.1,
+  );
   advance(game, 128);
   assert.ok(game.radius > first);
   const before = game.bust[0].p.clone().sub(game.p);
@@ -194,4 +198,32 @@ test("ring pickups grow the paired springs and the stamp freezes the final propo
   assert.ok(stamp.art > 0 && stamp.art <= 100 && stamp.beauty < 100);
   advance(game, 120);
   assert.deepEqual(judge(game), stamp);
+});
+
+test("nine gradual growth steps, with bounded recoil that settles at constant speed", () => {
+  const g = new Game();
+  let previous = 0;
+  const peaks = [];
+  for (let i = 0; i < 9; i++) {
+    g.found.add(i);
+    g.stepBust();
+    assert.ok(g.radius > previous && g.radius - previous < 0.01);
+    for (let tick = 0; tick < 150; tick++) g.stepBust();
+    assert.ok(g.radius > previous && g.radius < 0.36);
+    if (i) assert.ok(g.radius - previous < 0.031);
+    previous = g.radius;
+    g.reset();
+    g.v.y = 22;
+    const trace = [];
+    for (let tick = 0; tick < 240; tick++) {
+      g.stepBust();
+      trace.push(g.bust[0].lag.y);
+      for (const { lag } of g.bust) assert.ok(lag.length() < 0.21);
+    }
+    peaks.push(-Math.min(...trace));
+    if (i === 8) assert.ok(Math.max(...trace) > 0.04);
+    assert.ok(Math.abs(trace.at(-1)) < 0.001);
+  }
+  assert.ok(peaks[0] < 0.01 && peaks[8] > 0.12);
+  assert.ok(peaks.every((v, i) => !i || v > peaks[i - 1]));
 });

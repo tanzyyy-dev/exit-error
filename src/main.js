@@ -2,7 +2,7 @@ import { orchestra } from "./audio.js";
 import { judge, printCard } from "./result.js";
 import { Game, dt, shot } from "./physics.js";
 import { render, burst, resize } from "./view.js";
-import { goal, rings, seed, nextStage } from "./world.js";
+import { generate, stageFromHash, nextStage } from "./world.js";
 const $ = (s) => document.querySelector(s),
   canvas = $("canvas"),
   dialog = $("#guide"),
@@ -56,7 +56,8 @@ function enable() {
 function tone(a, b, d, delay = 0) {
   if (sound) audio?.glide([a, b], d, 0.14, delay);
 }
-let game = new Game(event),
+let seed = stageFromHash(),
+  game = new Game(event, generate(seed)),
   drag,
   aim,
   win = 0,
@@ -66,6 +67,7 @@ let game = new Game(event),
 let chain = 0,
   maxChain = 0;
 function record() {
+  const { rings } = game.stage;
   const key = (seed ? "exit-error-v3-" : "exit-error-v2-") + seed;
   let best = game.shots,
     most = game.found.size;
@@ -110,7 +112,7 @@ function event(kind) {
     hook: "ぐいっ",
     snap: "びよーん！",
     ring: ["ぽよん！", "サイズアップ！", "重力限界！"][
-      Math.min(2, game.found.size - 1)
+      Math.floor((game.found.size - 1) / 3)
     ],
     bounce: "BOING!",
     rescue: "おかえり！",
@@ -153,6 +155,7 @@ canvas.onpointermove = (e) => {
 };
 canvas.onpointerup = (e) => {
   if (e.pointerId !== drag?.id) return;
+  if (ctx && ctx.state !== "running") enable();
   canvas.onpointermove(e);
   if (aim) game.launch(aim);
   cancel();
@@ -183,32 +186,46 @@ $("#reset").onclick = () => {
     game.reset();
   }
 };
-$("#stage").textContent = "STAGE " + String(seed).padStart(5, "0") + "  ▾";
-$("#number").textContent = String(seed).padStart(5, "0");
+function updateStage() {
+  $("#original").hidden = !seed;
+  $("#stage").textContent = "STAGE " + String(seed).padStart(5, "0") + "  ▾";
+  $("#number").textContent = String(seed).padStart(5, "0");
+}
+updateStage();
 $("#stage").onclick = () => {
   cancel();
   stages.showModal();
 };
 $("#back").onclick = () => stages.close();
 function switchStage(id) {
-  location.hash = "stage=" + id;
-  location.reload();
+  // Resume on the button gesture and keep the same audio clock across cities.
+  enable();
+  seed = id;
+  updateStage();
+  restart(generate(id));
+  intro = elapsed = 0;
+  if (stageFromHash() !== id) location.hash = "stage=" + id;
 }
 for (const button of document.querySelectorAll(".shuffle"))
   button.onclick = () => switchStage(nextStage(seed));
-$("#original").hidden = !seed;
+window.onhashchange = () => {
+  const id = stageFromHash();
+  if (id !== seed) switchStage(id);
+};
 $("#original").onclick = () => switchStage(0);
-$("#retry").onclick = $("#again").onclick = () => {
+$("#retry").onclick = $("#again").onclick = () => restart(game.stage);
+function restart(stage) {
+  cancel();
   stages.close();
   $("#show").hidden = true;
   $("#toast").textContent = "";
   acc = 0;
   skip();
-  game = new Game(event);
+  game = new Game(event, stage);
   chain = maxChain = win = 0;
   $("section").hidden = true;
   $("header").hidden = $("footer").hidden = false;
-};
+}
 let quality = 1,
   frames = 0,
   interval = 0;
@@ -227,6 +244,7 @@ function write(selector, text) {
   if (el.textContent !== text) el.textContent = text;
 }
 function frame(ms) {
+  const { rings, goal } = game.stage;
   const d = last ? Math.min(0.067, (ms - last) / 1000) : 0.016;
   last = ms;
   if (!stages.open && !dialog.open) {
