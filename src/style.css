@@ -357,3 +357,123 @@ section small {
     touch-action: pan-y;
   }
 }
+#intro {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding-top: clamp(85px, 20vh, 26vh);
+  pointer-events: none;
+  color: #008550;
+  font-size: clamp(19px, 3vw, 40px);
+  font-weight: 900;
+}
+#intro b {
+  background: #132c29;
+  color: white;
+  padding: 0.4em 1.1em;
+  border-radius: 99px;
+}
+#intro span {
+  animation: pull 0.75s ease-in-out infinite;
+}
+.tour footer,
+.tour #stage,
+.finished #stage,
+.finished h1,
+.finished #help,
+.finished #reset {
+  display: none;
+}
+.finished header {
+  justify-content: flex-end;
+}
+#music {
+  margin: 8px 0;
+  background: #e9f8f0;
+  color: #008550;
+}
+.marks,
+.pair {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.marks {
+  justify-content: space-evenly;
+  color: #008550;
+  font-size: 13px;
+  background: #eff9f3;
+  border-radius: 12px;
+  margin: 4px 0;
+}
+.marks b {
+  font-size: 26px;
+  font-style: italic;
+}
+.pair {
+  margin-top: 6px;
+}
+#save,
+#again {
+  flex: 1;
+  font-size: 13px;
+}
+#save {
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+  background: #122c29;
+  color: white;
+  border-radius: 24px;
+  height: 38px;
+  text-decoration: none;
+}
+#comment {
+  font-size: 14px;
+}
+section p {
+  font: 800 12px Arial;
+}
+section h2 {
+  font-size: 21px;
+  line-height: 1.2;
+}
+section .shuffle {
+  margin: 4px 0 0;
+}
+@media (max-height: 650px) {
+  section {
+    bottom: 8px;
+    padding: 10px;
+    width: 300px;
+  }
+  section button,
+  #save {
+    height: 30px;
+  }
+  section small {
+    display: none;
+  }
+  #intro {
+    padding-top: 10vh;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  section {
+    width: 235px;
+    right: 8px;
+    left: auto;
+    transform: none;
+  }
+  #again,
+  #save,
+  #comment {
+    font-size: 11px;
+  }
+  #show {
+    font-size: 4vw;
+  }
+}

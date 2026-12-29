@@ -159,3 +159,39 @@ test("a corner reflects both horizontal components", () => {
   advance(g, 8);
   assert.ok(g.v.x < -25 && g.v.z < -25);
 });
+
+import { judge } from "../src/result.js";
+test("ring pickups grow the paired springs and the stamp freezes the final proportions", () => {
+  const game = new Game();
+  assert.equal(judge(game).beauty, 100);
+  assert.equal(game.radius, 0);
+  game.launch(shot(-2 / 14, -1));
+  advance(game, 125);
+  const first = game.radius;
+  assert.ok(first > 0.3 && game.bust[0].p.distanceTo(game.bust[1].p) > 0.1);
+  advance(game, 128);
+  assert.ok(game.radius > first);
+  const before = game.bust[0].p.clone().sub(game.p);
+  advance(game, 12);
+  assert.ok(before.distanceTo(game.bust[0].p.clone().sub(game.p)) > 0.1);
+  advance(game, 240);
+  const stamp = judge(game);
+  assert.equal(game.won, true);
+  assert.equal(stamp.points.length, 13);
+  for (const [i, { x, y, r }] of stamp.points.entries()) {
+    assert.ok(Math.abs(x) + r < 1.64 && Math.abs(y) + r < 1.925);
+    // Camera rotation, translation and scaling preserve all pair distances.
+    const body = [...game.nodes, ...game.bust];
+    for (let j = 0; j < i; j++) {
+      const a = stamp.points[i],
+        b = stamp.points[j];
+      const length = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+      assert.ok(
+        Math.abs(length - body[i].p.distanceTo(body[j].p) * stamp.scale) < 1e-8,
+      );
+    }
+  }
+  assert.ok(stamp.art > 0 && stamp.art <= 100 && stamp.beauty < 100);
+  advance(game, 120);
+  assert.deepEqual(judge(game), stamp);
+});

@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { chromium, webkit } from "playwright";
 import assert from "node:assert/strict";
 import { generate } from "../src/world.js";
@@ -19,6 +20,24 @@ try {
       });
       const errors = [];
       page.on("pageerror", (e) => errors.push(e.message));
+      await page.addInitScript(() => {
+        const connect = AudioNode.prototype.connect;
+        AudioNode.prototype.connect = function (target, ...args) {
+          if (target === this.context.destination && !window.meter) {
+            const meter = this.context.createAnalyser();
+            connect.call(this, meter);
+            window.meter = meter;
+            window.peak = 0;
+            const data = new Float32Array(meter.fftSize);
+            setInterval(() => {
+              meter.getFloatTimeDomainData(data);
+              for (const x of data)
+                window.peak = Math.max(window.peak, Math.abs(x));
+            }, 40);
+          }
+          return connect.call(this, target, ...args);
+        };
+      });
       await page.goto(
         process.env.STANDALONE
           ? new URL("../dist/EXIT-ERROR.html", import.meta.url).href
@@ -29,7 +48,9 @@ try {
           path: "output/playwright/" + name + ".png",
           timeout: 5000,
         });
-      await page.waitForTimeout(750);
+      await page.waitForTimeout(450);
+      await snap(mobile ? "phone-intro" : "intro");
+      await page.locator("#intro").waitFor({ state: "hidden", timeout: 8000 });
       await snap(mobile ? "phone" : "start");
 
       if (!mobile) {
@@ -97,6 +118,9 @@ try {
         ),
       );
       await snap(mobile ? "phone-win" : "win");
+      const peak = await page.evaluate(() => window.peak);
+      console.log("audio peak", peak);
+      assert.ok(peak > 0.01 && peak < 1);
       await page.locator("#again").click();
       await page.waitForTimeout(450);
       assert.equal(await page.locator("#shots").innerText(), "00");
@@ -138,7 +162,16 @@ try {
         { timeout: 3000 },
       );
       await page.locator("#help").click();
+      await page.locator("#music").click();
+      assert.match(await page.locator("#music").innerText(), /OFF/);
+      await page.locator("#music").click();
       await page.locator("#close").click();
+      await page.locator("#audio").click();
+      assert.equal(
+        await page.locator("#audio").getAttribute("aria-pressed"),
+        "false",
+      );
+      await page.locator("#audio").click();
       if (mobile) {
         await page.setViewportSize({ width: 402, height: 874 });
         await page.waitForTimeout(450);
@@ -175,12 +208,27 @@ try {
       await page.mouse.down();
       await page.mouse.move(x + 24, y + 168 * (mobile ? 1 : 1.16));
       await page.mouse.up();
+      await page.waitForFunction(
+        () => document.querySelector("#count").textContent === "2/9",
+        null,
+        { timeout: 6000 },
+      );
+      await page.waitForTimeout(300);
+      await snap(mobile ? "phone-wobble" : "wobble");
       await page.locator("#show").waitFor({ timeout: 10000 });
       await page.waitForTimeout(900);
       await snap(mobile ? "phone-show" : "show");
       await page.locator("section").waitFor();
       assert.match(await page.locator("section").innerText(), /1 SHOT/);
       await snap(mobile ? "phone-ace" : "ace");
+      const download = page.waitForEvent("download", { timeout: 5000 });
+      await page.locator("#save").click();
+      const path =
+        "output/playwright/" + (mobile ? "phone-card" : "card") + ".png";
+      await (await download).saveAs(path);
+      const png = await readFile(path);
+      assert.equal(png.readUInt32BE(16), 1080);
+      assert.equal(png.readUInt32BE(20), 1260);
       await page.locator("section .shuffle").click();
       await page.waitForFunction(
         () =>

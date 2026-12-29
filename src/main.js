@@ -1,3 +1,5 @@
+import { orchestra } from "./audio.js";
+import { judge, printCard } from "./result.js";
 import { Game, dt, shot } from "./physics.js";
 import { render, burst, resize } from "./view.js";
 import { goal, rings, seed, nextStage } from "./world.js";
@@ -6,21 +8,53 @@ const $ = (s) => document.querySelector(s),
   dialog = $("#guide"),
   stages = $("#stages");
 let sound = true,
-  ctx;
-function tone(freq, end, duration, delay = 0) {
-  if (!sound || !ctx) return;
-  const t = ctx.currentTime + delay,
-    o = ctx.createOscillator(),
-    gain = ctx.createGain();
-  o.type = "triangle";
-  o.frequency.setValueAtTime(freq, t);
-  o.frequency.exponentialRampToValueAtTime(end, t + duration);
-  gain.gain.setValueAtTime(0.001, t);
-  gain.gain.linearRampToValueAtTime(0.15, t + 0.008);
-  gain.gain.exponentialRampToValueAtTime(0.001, t + duration);
-  o.connect(gain).connect(ctx.destination);
-  o.start(t);
-  o.stop(t + duration);
+  ctx,
+  audio,
+  music = true,
+  intro = 0;
+try {
+  sound = localStorage.getItem("exit-error-muted") !== "1";
+  music = localStorage.getItem("exit-error-music") !== "off";
+} catch {}
+function updateSound() {
+  $("#audio").classList.toggle("muted", !sound);
+  $("#audio").setAttribute("aria-pressed", String(sound));
+  $("#music").textContent = music ? "BGM　ON" : "BGM　OFF";
+}
+function saveSound() {
+  updateSound();
+  try {
+    localStorage.setItem("exit-error-muted", sound ? "0" : "1");
+    localStorage.setItem("exit-error-music", music ? "on" : "off");
+  } catch {}
+}
+updateSound();
+const introDuration = matchMedia("(prefers-reduced-motion: reduce)").matches
+  ? 1.2
+  : 2.8;
+function skip() {
+  intro = 3;
+  $("#intro").hidden = true;
+}
+function enable() {
+  if (!sound || !window.AudioContext) return;
+  if (!ctx) {
+    ctx = new AudioContext();
+    audio = orchestra(ctx);
+    audio.music(music);
+    setInterval(() => {
+      if (sound && !document.hidden && ctx.state === "running")
+        audio.tick(
+          game,
+          !drag && !game.won && !game.rest && !dialog.open && !stages.open,
+        );
+    }, 60);
+  }
+  ctx.resume();
+  audio.mute(false);
+}
+function tone(a, b, d, delay = 0) {
+  if (sound) audio?.glide([a, b], d, 0.14, delay);
 }
 let game = new Game(event),
   drag,
@@ -54,21 +88,15 @@ function event(kind) {
   if (["snap", "bounce", "ring", "boost", "deflect"].includes(kind))
     maxChain = Math.max(maxChain, ++chain);
 
-  const sounds = {
-    deflect: [360, 45, 0.38],
-    boost: [210, 1800, 0.44],
-    shot: [160, 830, 0.26],
-    hit: [115, 32, 0.18],
-    hook: [740, 300, 0.16],
-    snap: [120, 1200, 0.34],
-    bounce: [100, 580, 0.22],
-    ring: [730, 1480, 0.28],
-    win: [820, 820, 0.12],
-    rescue: [450, 90, 0.45],
-  };
-  tone(...sounds[kind]);
+  if (sound) audio?.effect(kind, chain);
   if (kind === "win") {
-    tone(1240, 1240, 0.5, 0.16);
+    game.result = judge(game);
+    $("#toast").textContent = "";
+    const result = game.result;
+    $("#beauty").textContent = result.beauty;
+    $("#art").textContent = result.art;
+    $("#comment").textContent = result.comment;
+    $("#save").removeAttribute("href");
     burst(game.p, 48);
     if (game.shots === 1) {
       $("#show").hidden = false;
@@ -81,7 +109,9 @@ function event(kind) {
     shot: game.v.length() > 24 ? "暴走発射！" : "",
     hook: "ぐいっ",
     snap: "びよーん！",
-    ring: "+1 RING",
+    ring: ["ぽよん！", "サイズアップ！", "重力限界！"][
+      Math.min(2, game.found.size - 1)
+    ],
     bounce: "BOING!",
     rescue: "おかえり！",
   }[kind];
@@ -102,14 +132,9 @@ function event(kind) {
 function cancel() {
   drag = aim = null;
 }
-function enable() {
-  if (sound && window.AudioContext) {
-    ctx ??= new AudioContext();
-    ctx.resume();
-  }
-}
 canvas.onpointerdown = (e) => {
   if (drag || game.won || e.button !== 0 || stages.open || dialog.open) return;
+  skip();
   enable();
   canvas.setPointerCapture(e.pointerId);
   drag = { id: e.pointerId, x: e.clientX, y: e.clientY, power: 0 };
@@ -135,9 +160,16 @@ canvas.onpointerup = (e) => {
 canvas.onlostpointercapture = canvas.onpointercancel = window.onblur = cancel;
 $("#audio").onclick = (e) => {
   sound = !sound;
-  e.currentTarget.classList.toggle("muted", !sound);
-  enable();
+  saveSound();
+  if (!sound) audio?.mute(true);
+  else enable();
   tone(600, 900, 0.16);
+};
+$("#music").onclick = () => {
+  music = !music;
+  audio?.music(music);
+  saveSound();
+  enable();
 };
 $("#help").onclick = () => {
   cancel();
@@ -147,6 +179,7 @@ $("#close").onclick = () => dialog.close();
 $("#reset").onclick = () => {
   if (!game.won) {
     cancel();
+    skip();
     game.reset();
   }
 };
@@ -170,6 +203,7 @@ $("#retry").onclick = $("#again").onclick = () => {
   $("#show").hidden = true;
   $("#toast").textContent = "";
   acc = 0;
+  skip();
   game = new Game(event);
   chain = maxChain = win = 0;
   $("section").hidden = true;
@@ -183,6 +217,8 @@ window.onresize = () => {
   resize(quality);
 };
 document.onvisibilitychange = () => {
+  if (document.hidden) ctx?.suspend();
+  else if (sound) ctx?.resume();
   last = 0;
   cancel();
 };
@@ -195,6 +231,14 @@ function frame(ms) {
   last = ms;
   if (!stages.open && !dialog.open) {
     elapsed += d;
+    intro += d;
+    const touring = intro < introDuration;
+    $("#intro").hidden = !touring;
+    $("#intro").style.opacity = String(
+      Math.max(0, Math.min(1, (1.65 - intro) * 4)),
+    );
+    $("body").classList.toggle("tour", touring);
+    $("body").classList.toggle("finished", game.won);
     if (!drag && !game.won) {
       const slow =
         game.shots === 1 && game.relay === 2 && game.p.z < goal[2] + 7;
@@ -216,7 +260,7 @@ function frame(ms) {
             tone(130, 45, 0.18);
           }
       win += d;
-      $("header").hidden = $("footer").hidden = true;
+      $("footer").hidden = true;
       if (win > (ace ? 2.1 : 1) && $("section").hidden) {
         $("section p").textContent =
           (ace ? "1 SHOT" : game.shots + " SHOTS") +
@@ -232,9 +276,17 @@ function frame(ms) {
               ? "奇跡の帰還"
               : "帰還完了";
         $("section").hidden = false;
+        const save = $("#save");
+        save.download =
+          "EXIT-ERROR-" +
+          String(seed).padStart(5, "0") +
+          "-" +
+          game.result.art +
+          "pt.png";
+        save.href = printCard(game.result, seed);
       }
     }
-    $("#hint").hidden = game.won || (!drag && game.shots > 0);
+    $("#hint").hidden = touring || game.won || (!drag && game.shots > 0);
     $("#hint").classList.toggle("aiming", !!aim);
     const over = aim && Math.hypot(aim.x, aim.z) > 16.05;
     $("#hint").classList.toggle("over", !!over);
@@ -252,7 +304,7 @@ function frame(ms) {
       z = goal[2] - game.p.z;
     $("#arrow").style.transform = "rotate(" + Math.atan2(x, -z) + "rad)";
     write("strong", Math.round(Math.hypot(x, z)) + "m");
-    render(game, aim, elapsed, win, d);
+    // Resizing clears the drawing buffer, so always render after resizing.
     interval += d;
     frames++;
     if (interval > 2) {
@@ -262,6 +314,14 @@ function frame(ms) {
       }
       frames = interval = 0;
     }
+    render(
+      game,
+      aim,
+      elapsed,
+      win,
+      d,
+      touring ? (introDuration < 2 ? 0 : intro) : 3,
+    );
   }
   requestAnimationFrame(frame);
 }

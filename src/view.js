@@ -1,3 +1,4 @@
+import { jointRadius, limbRadius } from "./result.js";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { blocks, rotors, hooks, rings, goal, bumper } from "./world.js";
@@ -305,7 +306,7 @@ batch();
 const skin = mat(0x009f56);
 skin.roughness = 0.31;
 const flat = new T.MeshBasicMaterial({ color: 0x00884e, fog: false });
-const points = pose.map((_, i) => mesh(ball, skin));
+const points = Array.from({ length: pose.length + 2 }, () => mesh(ball, skin));
 const limbs = edges.map(() => mesh(cylinder, skin));
 const trail = Array.from({ length: 23 }, (_, i) =>
   mesh(ball, new T.MeshBasicMaterial({ color: i % 2 ? 0xffffff : 0x00cc78 })),
@@ -391,8 +392,10 @@ const streak = path.map((_, i) => {
   return m;
 });
 let pathTime = 0;
-const joints = pose.map(() => new V());
-export function render(game, aim, elapsed, win, delta) {
+const joints = points.map(() => new V());
+const standard = new V();
+export function render(game, aim, elapsed, win, delta, intro = 3) {
+  const tour = intro < 2.8;
   const { p, nodes } = game;
   pathTime += delta;
   const flying = !aim && !win && game.v.length() > 12;
@@ -414,24 +417,29 @@ export function render(game, aim, elapsed, win, delta) {
     m.material = finish === 1 ? flat : skin;
     m.castShadow = finish !== 1;
   }
-  for (let i = 0; i < nodes.length; i++) {
-    const pos = tension(joints[i].copy(nodes[i].p), i, aim);
-    if (win)
+  const stampScale = 1 + finish * ((game.result?.scale ?? 1) - 1);
+  for (let i = 0; i < points.length; i++) {
+    const chest = i >= nodes.length;
+    points[i].visible = !chest || game.radius > 0;
+    if (!points[i].visible) continue;
+    const source = chest ? game.bust[i - nodes.length] : nodes[i];
+    const pos = tension(joints[i].copy(source.p), chest ? 1 : i, aim);
+    if (win) {
+      const mark = game.result.points[i];
       pos.lerp(
-        temp
-          .fromArray(pose[i])
-          .multiplyScalar(1.12)
-          .add(sign.position)
-          .add(new V(-0.78, -0.28, 0.64)),
+        temp.set(mark.x - 0.75, mark.y, 0.95).add(sign.position),
         finish,
       );
+    }
     points[i].position.copy(pos);
-    points[i].scale.setScalar(i === 2 ? 0.395 : i < 2 ? 0.262 : 0.16);
+    points[i].scale.setScalar(
+      (chest ? game.radius : jointRadius(i)) * stampScale,
+    );
   }
   edges.forEach(([a, b], i) => {
     const m = limbs[i],
       d = temp.subVectors(joints[b], joints[a]),
-      r = i === 0 ? 0.262 : i === 1 ? 0.115 : 0.16;
+      r = limbRadius(i) * stampScale;
     m.scale.set(r, d.length(), r);
     m.quaternion.setFromUnitVectors(up, d.normalize());
     m.position.lerpVectors(joints[a], joints[b], 0.5);
@@ -481,13 +489,13 @@ export function render(game, aim, elapsed, win, delta) {
       f.m.visible = f.life > 0;
     }
   // Keep the final sign legible even if a generated hook is in front of it.
-  posts.visible = !win;
+  posts.visible = !win && (!tour || intro > 1.75);
   fans.forEach((m) => {
-    m.visible = !win;
+    m.visible = posts.visible;
     m.rotation.y = game.time * 2;
   });
   loops.forEach((m, i) => {
-    m.visible = !win && !game.found.has(i);
+    m.visible = posts.visible && !game.found.has(i);
     m.rotation.y = Math.sin(elapsed * 1.4 + i) * 0.32;
   });
   // Lead the elastic body at high speeds so it stays on screen during ricochets.
@@ -539,18 +547,31 @@ export function render(game, aim, elapsed, win, delta) {
     camera.position.lerp(
       sign.position
         .clone()
-        .add(new V(0, 0, Math.max(11.8, 10.2 / camera.aspect))),
+        .add(new V(0, 0, Math.max(14, 10.2 / camera.aspect))),
       finish,
     );
     target.lerp(sign.position, finish);
-    if (!portrait) target.y -= 0.65 * finish;
+    target.y -= (portrait ? 1.15 : 1.0) * finish;
+    if (innerHeight < 530 && camera.aspect > 1.25) target.x += 3.1 * finish;
+  }
+  if (tour) {
+    standard.copy(camera.position);
+    const t = T.MathUtils.smoothstep(intro, 1.15, 2.8);
+    camera.position.lerp(
+      sign.position
+        .clone()
+        .add(new V(0, 1, Math.max(12, 10.4 / camera.aspect))),
+      1 - t,
+    );
+    camera.position.y += Math.sin(t * Math.PI) * 16;
+    target.lerp(sign.position, 1 - t);
   }
   camera.lookAt(target);
   for (const { part, b } of occluders) {
     const dz = b.z - b.d / 2 - p.z;
     const slope =
       (camera.position.y - p.y) / Math.max(1, camera.position.z - p.z);
-    if (win) {
+    if (win || (tour && intro < 1.66)) {
       part.visible = b.type === "exit" || b.z < goal[2];
       continue;
     }
@@ -567,9 +588,10 @@ export function render(game, aim, elapsed, win, delta) {
       .set(camera.position, p)
       .closestPointToPoint(reflector.position, true, temp);
     reflector.visible =
-      !win && temp.distanceTo(reflector.position) > bumper.r + 0.2;
+      posts.visible && temp.distanceTo(reflector.position) > bumper.r + 0.2;
   }
   sign.visible =
     p.z > goal[2] - 1 || !!win || Math.abs(p.x - goal[0]) > 4.5 || !!aim;
   renderer.render(scene, camera);
+  if (tour) camera.position.copy(standard);
 }

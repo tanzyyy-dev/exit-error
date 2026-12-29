@@ -7,6 +7,10 @@ const axis = new V(0, 0, 1),
   up = new V(0, 1, 0),
   tmp = new V(),
   n = new V();
+const chest = new V(),
+  sideways = new V(),
+  offset = new V(),
+  forward = new V(0, 0, 1);
 export const pose = [
   [0, 0, 0],
   [0.32, 0.88, 0],
@@ -70,10 +74,17 @@ export class Game {
     this.nodes = pose.map(() => ({ p: new V(), v: new V() }));
     this.p = this.nodes[0].p;
     this.v = this.nodes[0].v;
+    this.bust = [-1, 1].map((side) => ({ side, p: new V(), v: new V() }));
     this.reset();
   }
   reset(x = 0, y = 3.1, z = 2) {
+    this.wave = 0;
     this.p.set(x, y, z);
+    for (const lobe of this.bust) {
+      lobe.p.copy(this.p);
+      lobe.v.setScalar(0);
+    }
+    this.radius = this.found.size ? 0.26 + 0.089 * this.found.size : 0;
     this.nodes.forEach(({ p, v }, i) => {
       if (i) p.copy(this.p).add(tmp.fromArray(pose[i]));
       v.setScalar(0);
@@ -96,6 +107,7 @@ export class Game {
     this.cool = 0.22;
     this.shots++;
     this.rest = false;
+    this.wave = 0;
     this.v.copy(v);
     this.spin = -(v.x * 0.32 + Math.sign(v.z || 1) * -3.4);
     this.twist = v.z * 0.27;
@@ -179,6 +191,7 @@ export class Game {
   hit(kind, s) {
     if (this.impact > 0 && kind !== "snap") return;
     this.rest = false;
+    this.wave = 0;
     this.impact = 0.13;
     this.spin = (this.spin > 0 ? -1 : 1) * Math.min(19, s * 0.86);
     if (kind !== "hit") this.twist = this.spin * -0.68;
@@ -207,6 +220,38 @@ export class Game {
     this.twist = 13;
     this.rest = false;
     this.event("boost");
+  }
+  // Two independently damped masses trail the torso and overshoot on a pickup.
+  stepBust() {
+    if (!this.found.size) return;
+    const count = this.found.size;
+    const target = 0.26 + 0.089 * count;
+    const growing = this.radius === 0;
+    this.radius += (target - this.radius) * 0.13;
+    const shoulder = this.nodes[1].p;
+    const anchor = chest.copy(this.p).lerp(shoulder, 0.69);
+    const across = sideways
+      .copy(shoulder)
+      .sub(this.p)
+      .cross(forward)
+      .normalize();
+    for (const b of this.bust) {
+      const center = tmp
+        .copy(anchor)
+        .addScaledVector(across, b.side * this.radius * 0.81);
+      center.z += this.radius * 0.64;
+      if (growing) b.p.copy(center);
+      const lag = offset.copy(b.p).sub(center);
+      b.v
+        .addScaledVector(lag, (-dt * (172 + b.side * 18)) / (1 + 0.08 * count))
+        .lerp(this.v, 0.049);
+      b.p.addScaledVector(b.v, dt);
+      // Limit extension to keep the chest attached even after a reversal.
+      b.p
+        .sub(center)
+        .clampLength(0, this.radius * 0.82)
+        .add(center);
+    }
   }
   step() {
     const { blocks, rotors, hooks, rings } = this.stage,
@@ -277,6 +322,10 @@ export class Game {
       this.angle = Math.atan2(Math.sin(this.angle), Math.cos(this.angle));
       this.yaw = Math.atan2(Math.sin(this.yaw), Math.cos(this.yaw));
     }
+    const flutter = this.rest
+      ? 0
+      : Math.min(1, v.length() / 18 + Math.abs(this.spin) * 0.025);
+    this.wave += dt * (15 + Math.min(20, v.length() * 0.52));
     for (let i = 1; i < nodes.length; i++) {
       const node = nodes[i];
       if (this.pin?.index === i) {
@@ -285,7 +334,13 @@ export class Game {
       }
       tmp
         .fromArray(pose[i])
-        .applyAxisAngle(axis, this.angle)
+        .multiplyScalar(
+          1 + flutter * (0.47 + 0.63 * Math.sin(this.wave - i * 0.57)),
+        )
+        .applyAxisAngle(
+          axis,
+          this.angle + flutter * 0.82 * Math.sin(this.wave * 0.8 + i),
+        )
         .applyAxisAngle(up, this.yaw)
         .add(p)
         .sub(node.p);
@@ -301,7 +356,10 @@ export class Game {
         const d = tmp.copy(nodes[b].p).sub(nodes[a].p),
           len = d.length() || 1;
         d.multiplyScalar(
-          ((len - lengths[j]) / len) *
+          ((len -
+            lengths[j] *
+              (1 + flutter * (0.68 + 1.05 * Math.sin(this.wave - j * 0.83)))) /
+            len) *
             (this.rest ? 0.8 : v.lengthSq() > 550 ? 0.135 : 0.32),
         );
         if (a && a !== this.pin?.index) nodes[a].p.addScaledVector(d, 0.48);
@@ -340,9 +398,12 @@ export class Game {
     rings.forEach((r, i) => {
       if (!this.found.has(i) && tmp.fromArray(r).distanceTo(p) < 2.65) {
         this.found.add(i);
+        for (const b of this.bust)
+          b.v.copy(v).addScaledVector(up, 6 + b.side * 2);
         this.event("ring");
       }
     });
+    this.stepBust();
     if (
       Math.abs(p.x - target.x) < 3.4 &&
       Math.abs(p.z - target.z) < 1.9 &&
