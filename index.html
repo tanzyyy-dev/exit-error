@@ -14,6 +14,7 @@
   <body>
     <header>
       <h1><i></i>EXIT <em>ERROR</em></h1>
+      <button id="stage" aria-label="ステージ選択"></button>
       <nav>
         <button id="audio" aria-label="音を切り替え">
           <svg viewBox="0 0 24 24">
@@ -45,12 +46,23 @@
       ><span>引っぱって、はなす</span>
     </div>
     <div id="toast"></div>
-    <dialog>
+    <div id="show" hidden><span>★　EXIT ERROR　★</span>HOLE IN ONE</div>
+    <dialog id="stages">
+      <h2>STAGE <em id="number"></em></h2>
+      <p>
+        同じ街で一投帰還に挑戦する？<br />別の街では屋上や仕掛けの配置が変わります。
+      </p>
+      <button id="retry">この街で最初から</button>
+      <button class="shuffle">別の街を生成　⤨</button>
+      <button id="original">最初の街に戻る</button>
+      <button id="back">続ける</button>
+    </dialog>
+    <dialog id="guide">
       <h2>EXIT <em>ERROR</em></h2>
-      <p>標識から飛び出した人を、空の非常口まで連れ戻そう。</p>
+      <p>金の輪の中心を100%の力で射抜くと……？</p>
       <p>
         <b>どこでもドラッグ</b
-        >　飛びたい方向と逆に引き、離して発射。長く引くほど遠くへ。空中でもつかめます。
+        >　飛びたい方向と逆に引き、離して発射。さらに引くと最大185%の暴走発射。空中でもつかめます。
       </p>
       <p>
         <b>緑のリング</b
@@ -65,7 +77,8 @@
     <section hidden>
       <h2>帰還完了</h2>
       <p></p>
-      <small></small><button id="again">もう一度飛ぶ　↗</button>
+      <small></small><button id="again">もう一度飛ぶ　↗</button
+      ><button class="shuffle">別の街へ　⤨</button>
     </section>
     <script type="module" src="./src/main.js"></script>
   </body>

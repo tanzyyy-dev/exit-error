@@ -1,9 +1,10 @@
 import { Game, dt, shot } from "./physics.js";
 import { render, burst, resize } from "./view.js";
-import { goal, rings } from "./world.js";
+import { goal, rings, seed } from "./world.js";
 const $ = (s) => document.querySelector(s),
   canvas = $("canvas"),
-  dialog = $("dialog");
+  dialog = $("#guide"),
+  stages = $("#stages");
 let sound = true,
   ctx;
 function tone(freq, end, duration, delay = 0) {
@@ -31,7 +32,7 @@ let game = new Game(event),
 let chain = 0,
   maxChain = 0;
 function record() {
-  const key = "exit-error-v1";
+  const key = "exit-error-v2-" + seed;
   let best = game.shots,
     most = game.found.size;
   try {
@@ -50,10 +51,11 @@ function record() {
 }
 function event(kind) {
   if (kind === "shot") chain = 0;
-  if (["snap", "bounce", "ring"].includes(kind))
+  if (["snap", "bounce", "ring", "boost"].includes(kind))
     maxChain = Math.max(maxChain, ++chain);
 
   const sounds = {
+    boost: [210, 1800, 0.44],
     shot: [160, 830, 0.26],
     hit: [115, 32, 0.18],
     hook: [740, 300, 0.16],
@@ -67,8 +69,14 @@ function event(kind) {
   if (kind === "win") {
     tone(1240, 1240, 0.5, 0.16);
     burst(game.p, 48);
+    if (game.shots === 1) {
+      $("#show").hidden = false;
+      tone(280, 1700, 0.42, 0.4);
+    }
   } else if (kind !== "hook") burst(game.p, kind === "hit" ? 6 : 12);
   const label = {
+    boost: game.relay === 1 ? "PERFECT!" : "DOUBLE!!",
+    shot: game.v.length() > 24 ? "暴走発射！" : "",
     hook: "ぐいっ",
     snap: "びよーん！",
     ring: "+1 RING",
@@ -99,7 +107,7 @@ function enable() {
   }
 }
 canvas.onpointerdown = (e) => {
-  if (drag || game.won || e.button !== 0 || dialog.open) return;
+  if (drag || game.won || e.button !== 0 || stages.open || dialog.open) return;
   enable();
   canvas.setPointerCapture(e.pointerId);
   drag = { id: e.pointerId, x: e.clientX, y: e.clientY, power: 0 };
@@ -109,7 +117,7 @@ canvas.onpointermove = (e) => {
   const len = Math.min(184, innerHeight * 0.28, innerWidth * 0.4),
     x = (drag.x - e.clientX) / len,
     z = (drag.y - e.clientY) / len;
-  const power = Math.min(1, Math.hypot(x, z));
+  const power = Math.min(1.7, Math.hypot(x, z));
   aim = power > 0.055 ? shot(x, z) : null;
   if (Math.abs(power - drag.power) > 0.1) {
     tone(200 + power * 480, 180 + power * 450, 0.08);
@@ -140,7 +148,27 @@ $("#reset").onclick = () => {
     game.reset();
   }
 };
-$("#again").onclick = () => {
+$("#stage").textContent = "STAGE " + String(seed).padStart(5, "0") + "  ▾";
+$("#number").textContent = String(seed).padStart(5, "0");
+$("#stage").onclick = () => {
+  cancel();
+  stages.showModal();
+};
+$("#back").onclick = () => stages.close();
+function switchStage(id) {
+  location.hash = "stage=" + id;
+  location.reload();
+}
+for (const button of document.querySelectorAll(".shuffle"))
+  button.onclick = () =>
+    switchStage(1 + ((seed + Math.floor(Math.random() * 99998)) % 99999));
+$("#original").hidden = !seed;
+$("#original").onclick = () => switchStage(0);
+$("#retry").onclick = $("#again").onclick = () => {
+  stages.close();
+  $("#show").hidden = true;
+  $("#toast").textContent = "";
+  acc = 0;
   game = new Game(event);
   chain = maxChain = win = 0;
   $("section").hidden = true;
@@ -164,24 +192,40 @@ function write(selector, text) {
 function frame(ms) {
   const d = last ? Math.min(0.067, (ms - last) / 1000) : 0.016;
   last = ms;
-  if (!dialog.open) {
+  if (!stages.open && !dialog.open) {
     elapsed += d;
     if (!drag && !game.won) {
-      acc += d;
+      const slow =
+        game.shots === 1 && game.relay === 2 && game.p.z < goal[2] + 7;
+      acc += d * (slow ? 0.35 : 1);
       while (acc >= dt) {
         game.step();
         acc -= dt;
       }
     }
     if (game.won) {
+      const ace = game.shots === 1;
+      if (ace)
+        for (const t of [0.68, 1.02, 1.36])
+          if (win < t && win + d >= t) {
+            const p = game.p.clone().set(...goal);
+            p.x += t === 1.02 ? 3 : -3;
+            p.z += 1;
+            burst(p, 22, true);
+            tone(130, 45, 0.18);
+          }
       win += d;
       $("header").hidden = $("footer").hidden = true;
-      if (win > 1 && $("section").hidden) {
+      if (win > (ace ? 2.1 : 1) && $("section").hidden) {
         $("section p").textContent =
-          game.shots + " SHOTS　 /　" + game.found.size + " RINGS";
+          (ace ? "1 SHOT" : game.shots + " SHOTS") +
+          "　 /　" +
+          game.found.size +
+          " RINGS";
         $("section small").textContent = record();
-        $("section h2").textContent =
-          game.found.size === rings.length
+        $("section h2").textContent = ace
+          ? "一投帰還！"
+          : game.found.size === rings.length
             ? "完全帰還"
             : maxChain >= 3
               ? "奇跡の帰還"
@@ -191,10 +235,12 @@ function frame(ms) {
     }
     $("#hint").hidden = game.won || (!drag && game.shots > 0);
     $("#hint").classList.toggle("aiming", !!aim);
+    const over = aim && Math.hypot(aim.x, aim.z) > 16.05;
+    $("#hint").classList.toggle("over", !!over);
     write(
       "#hint span",
       aim
-        ? "はなして発射　" +
+        ? (over ? "暴走！　" : "はなして発射　") +
             Math.round((Math.hypot(aim.x, aim.z) / 16) * 100) +
             "%"
         : "引っぱって、はなす",

@@ -267,3 +267,93 @@ section small {
   color: #008550;
   letter-spacing: 0.03em;
 }
+#stage {
+  position: absolute;
+  top: calc(100% + 10px);
+  width: auto;
+  height: 30px;
+  padding: 0 14px;
+  font: bold 12px Arial;
+  letter-spacing: 0.07em;
+}
+#stages button,
+.shuffle {
+  margin-top: 7px;
+}
+#stages #back,
+#original,
+section .shuffle {
+  color: #008650;
+  background: #eef8f3;
+}
+section button {
+  height: 38px;
+  font-size: 14px;
+}
+section {
+  bottom: max(12px, env(safe-area-inset-bottom));
+  padding: 12px 18px;
+}
+section p,
+section small {
+  margin: 3px 0;
+}
+#hint.over {
+  background: #ec4909;
+}
+#hint.over svg {
+  color: white;
+}
+#show {
+  position: fixed;
+  left: 50%;
+  top: 5%;
+  transform: translateX(-50%) rotate(-5deg);
+  font: 1000 italic min(9vw, 9vh) Arial;
+  letter-spacing: -0.06em;
+  white-space: nowrap;
+  color: #ffcc20;
+  text-shadow:
+    0 0.055em #152d29,
+    0 0.09em #152d29;
+  -webkit-text-stroke: 0.02em #152d29;
+  animation: slam 0.45s ease-out;
+  pointer-events: none;
+}
+#show span {
+  display: block;
+  text-align: center;
+  font-size: 0.26em;
+  letter-spacing: 0.2em;
+  color: #17322d;
+  text-shadow: none;
+  -webkit-text-stroke: 0;
+}
+@keyframes slam {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 60%) scale(2);
+  }
+  75% {
+    transform: translateX(-50%) rotate(-8deg) scale(0.92);
+  }
+}
+@media (max-height: 520px) {
+  #show {
+    left: 20%;
+    font-size: 5vw;
+  }
+  section {
+    width: 210px;
+    right: 8px;
+  }
+  section h2 {
+    font-size: 18px;
+  }
+  section button {
+    height: 32px;
+  }
+  dialog {
+    touch-action: pan-y;
+  }
+}

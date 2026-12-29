@@ -1,5 +1,5 @@
 import { Vector3 as V } from "three";
-import { blocks, hooks, rotors, rings, goal } from "./world.js";
+import { blocks, world } from "./world.js";
 export const dt = 1 / 120,
   gravity = 24;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -36,7 +36,8 @@ const lengths = edges.map(([i, j]) =>
   new V(...pose[i]).distanceTo(new V(...pose[j])),
 );
 export function shot(dx, dz) {
-  const power = Math.min(1, Math.hypot(dx, dz));
+  const length = Math.hypot(dx, dz);
+  const power = Math.min(1, length) + clamp((length - 1.16) * 1.6, 0, 0.85);
   return new V(dx, 0, dz).setLength(16 * power).setY(4 + 12 * power);
 }
 // Share elastic displacement between aiming and the first frame of flight.
@@ -56,9 +57,11 @@ export function surface(p) {
       h = Math.max(h, b.top);
   return h;
 }
-const target = new V(...goal);
+
 export class Game {
-  constructor(event = () => {}) {
+  constructor(event = () => {}, stage = world) {
+    this.stage = stage;
+    this.target = new V(...stage.goal);
     this.event = event;
     this.time = 0;
     this.shots = 0;
@@ -82,11 +85,13 @@ export class Game {
       this.cool =
       this.impact =
         0;
+    this.relay = 0;
     this.pin = null;
     this.rest = true;
   }
   launch(v) {
     if (this.won) return;
+    this.relay = 0;
     this.pin = null;
     this.cool = 0.22;
     this.shots++;
@@ -94,6 +99,10 @@ export class Game {
     this.v.copy(v);
     this.spin = -(v.x * 0.32 + Math.sign(v.z || 1) * -3.4);
     this.twist = v.z * 0.27;
+    if (v.length() > 24) {
+      this.spin *= 2.1;
+      this.twist *= 1.65;
+    }
     for (let i = 1; i < this.nodes.length; i++) {
       const node = this.nodes[i];
       tension(node.p, i, v);
@@ -136,9 +145,9 @@ export class Game {
     if (spring && this.impact <= 0) {
       v.addScaledVector(
         n,
-        Math.max(0, (b.type === "pad" ? 22 : 16) - v.dot(n)),
+        Math.max(0, (b.type === "pad" ? 28 : 27) - v.dot(n)),
       );
-      v.y = Math.max(10, v.y);
+      v.y = Math.max(14, v.y);
       this.hit("bounce", speed + 10);
     } else if (n.y > 0.7) {
       v.x *= 0.963;
@@ -154,10 +163,25 @@ export class Game {
     if (this.impact > 0 && kind !== "snap") return;
     this.rest = false;
     this.impact = 0.13;
-    this.spin = (this.spin > 0 ? -1 : 1) * Math.min(10, s * 0.54);
+    this.spin = (this.spin > 0 ? -1 : 1) * Math.min(19, s * 0.86);
+    if (kind !== "hit") this.twist = this.spin * -0.68;
     this.event(kind, s);
   }
+  // A clean crossing triggers a launch impulse. Free flight, including gravity
+  // and all normal collision checks, continues between the two gates.
+  boost(to, ticks) {
+    const t = ticks * dt;
+    this.v.fromArray(to).sub(this.p).divideScalar(t);
+    this.v.y += (gravity * (t + dt)) / 2;
+    this.spin = -18;
+    this.twist = 13;
+    this.rest = false;
+    this.event("boost");
+  }
   step() {
+    const { blocks, rotors, hooks, rings } = this.stage,
+      target = this.target;
+    const previousZ = this.p.z;
     if (this.won) return;
     this.time += dt;
     this.cool -= dt;
@@ -182,10 +206,11 @@ export class Game {
       const delta = tmp.copy(point).sub(p),
         stretch = delta.length();
       this.pin.age += dt;
-      v.addScaledVector(delta, dt * 19).multiplyScalar(0.994);
-      if (stretch > 5.6 || this.pin.age > 0.52) {
-        v.copy(delta).setLength(12 + stretch * 1.8);
-        v.y = Math.max(12, v.y + 9);
+      v.addScaledVector(delta, dt * 12).multiplyScalar(0.994);
+      if (stretch > 7.2 || this.pin.age > 0.58) {
+        v.copy(delta).setLength(19 + stretch * 3.4);
+        v.y = Math.max(17, v.y + 13);
+        this.relay = 0;
         this.pin = null;
         this.cool = 0.8;
         this.hit("snap", 22);
@@ -193,7 +218,7 @@ export class Game {
     }
     if (!this.rest) {
       v.y -= gravity * dt;
-      v.clampLength(0, 34);
+      v.clampLength(0, 47);
       p.addScaledVector(v, dt);
       for (const b of blocks) this.contact(0, b);
       for (const [key, min, max] of [
@@ -215,8 +240,8 @@ export class Game {
       n.set(p.x - x - t * c, 0, p.z - z + t * s);
       if (n.length() < 1.48 && this.impact <= 0) {
         v.set(-s * t, 0, -c * t)
-          .setLength(19)
-          .setY(13);
+          .setLength(31)
+          .setY(17);
         this.hit("bounce", 23);
       }
     }
@@ -253,7 +278,10 @@ export class Game {
       edges.forEach(([a, b], j) => {
         const d = tmp.copy(nodes[b].p).sub(nodes[a].p),
           len = d.length() || 1;
-        d.multiplyScalar(((len - lengths[j]) / len) * (this.rest ? 0.8 : 0.34));
+        d.multiplyScalar(
+          ((len - lengths[j]) / len) *
+            (this.rest ? 0.8 : v.lengthSq() > 550 ? 0.135 : 0.32),
+        );
         if (a && a !== this.pin?.index) nodes[a].p.addScaledVector(d, 0.48);
         if (b !== this.pin?.index)
           nodes[b].p.addScaledVector(d, a ? -0.52 : -1);
@@ -273,6 +301,18 @@ export class Game {
             this.event("hook");
             break;
           }
+      }
+    }
+    for (const i of [0, 6]) {
+      const [x, y, z] = rings[i];
+      if (previousZ > z && p.z <= z && Math.hypot(p.x - x, p.y - y) < 0.67) {
+        if (i === 0 && v.z < -14) {
+          this.relay = 1;
+          this.boost(rings[6], 106);
+        } else if (i === 6 && this.relay === 1) {
+          this.relay = 2;
+          this.boost(this.stage.goal, 187);
+        }
       }
     }
     rings.forEach((r, i) => {

@@ -58,8 +58,8 @@ try {
           await page.locator("canvas").evaluate((el) => {
             for (const [type, x, y] of [
               ["pointerdown", 200, 430],
-              ["pointermove", 166, 630],
-              ["pointerup", 166, 630],
+              ["pointermove", 172, 596],
+              ["pointerup", 172, 596],
             ]) {
               el.dispatchEvent(
                 new PointerEvent(type, {
@@ -138,6 +138,46 @@ try {
       );
       await page.locator("#help").click();
       await page.locator("#close").click();
+      if (mobile) {
+        await page.setViewportSize({ width: 402, height: 874 });
+        await page.waitForTimeout(450);
+      }
+      await page.mouse.move(200, 240);
+      await page.mouse.down();
+      await page.mouse.move(200, 570);
+      await page.waitForTimeout(500);
+      assert.match(await page.locator("#hint").innerText(), /185%/);
+      await snap(mobile ? "phone-power" : "power");
+      await page.mouse.up();
+      await page.waitForTimeout(720);
+      await snap(mobile ? "phone-launch" : "launch");
+      await page.locator("#stage").click();
+      await page.locator("#retry").click();
+      await page.waitForTimeout(450);
+      const x = mobile ? 200 : 600,
+        y = mobile ? 400 : 360;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + 24, y + 168 * (mobile ? 1 : 1.16));
+      await page.mouse.up();
+      await page.locator("#show").waitFor({ timeout: 10000 });
+      await page.waitForTimeout(900);
+      await snap(mobile ? "phone-show" : "show");
+      await page.locator("section").waitFor();
+      assert.match(await page.locator("section").innerText(), /1 SHOT/);
+      await snap(mobile ? "phone-ace" : "ace");
+      await page.locator("section .shuffle").click();
+      await page.waitForFunction(
+        () =>
+          document
+            .querySelector("#stage")
+            ?.textContent.match(/STAGE (?!00000)\d{5}/),
+        null,
+        { timeout: 8000 },
+      );
+      await page.waitForTimeout(500);
+      await snap(mobile ? "phone-shuffle" : "shuffle");
+      console.log("ace + shuffle", await page.locator("#stage").innerText());
       assert.deepEqual(errors, []);
     } finally {
       await browser.close();

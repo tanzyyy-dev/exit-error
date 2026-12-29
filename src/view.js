@@ -168,7 +168,7 @@ for (const b of blocks) {
     );
     if (type === "bounce")
       for (let i = 0; i < 3; i++)
-        box(x, 0.7 + i * 1.25, z, w + 0.035, 0.085, d + 0.035, white);
+        box(x, h * (0.2 + i * 0.3), z, w + 0.035, 0.085, d + 0.035, white);
   } else if (type !== "floor") {
     box(x, h - 0.29, z, w + 0.04, 0.12, d + 0.04, gray);
     if (Number(type)) {
@@ -235,10 +235,15 @@ const fans = rotors.map(([x, y, z]) => {
   batch();
   return g;
 });
-const loops = rings.map(([x, y, z]) => {
+const loops = rings.map(([x, y, z], i) => {
   const g = section();
   g.position.set(x, y, z);
-  hoop(0, 0, 0, 1.91, 0.18, green);
+  const gold = i === 0 || i === 6;
+  hoop(0, 0, 0, 1.91, 0.18, gold ? 0xffa000 : green);
+  if (gold) {
+    hoop(0, 0, 0, 0.67, 0.046, 0xffb000);
+    hoop(0, 0, 0, 2.2, 0.042, 0xffb000);
+  }
   for (let j = 0; j < 4; j++) {
     let a = (j * Math.PI) / 2;
     box(
@@ -303,13 +308,15 @@ const fx = Array.from({ length: 48 }, () => {
   return { m, v: new V(), life: 0 };
 });
 let cursor = 0;
-export function burst(p, count = 12) {
+export function burst(p, count = 12, gold = false) {
   for (let i = 0; i < count; i++) {
     const f = fx[cursor++ % fx.length];
     f.life = 0.4 + Math.random() * 0.5;
     f.m.visible = true;
     f.m.position.copy(p);
-    f.m.material.color.set([white, green, orange][i % 3]);
+    f.m.material.color.set(
+      gold ? [0xffbc00, white, 0xff7f15][i % 3] : [white, green, orange][i % 3],
+    );
     f.v
       .set(Math.random() - 0.5, Math.random(), Math.random() - 0.5)
       .multiplyScalar(10);
@@ -336,7 +343,7 @@ export function resize(scale = 1) {
 }
 resize();
 // Keep a short history in world space so the streak bends around impacts.
-const path = Array.from({ length: 12 }, () => new V());
+const path = Array.from({ length: 16 }, () => new V());
 const streak = path.map((_, i) => {
   const m = mesh(
     ball,
@@ -363,6 +370,9 @@ export function render(game, aim, elapsed, win, delta) {
   }
   streak.forEach((m, i) => {
     m.visible = flying;
+    m.material.color.set(
+      game.relay ? 0xffae00 : game.v.lengthSq() > 570 ? orange : 0x00d785,
+    );
     m.position.copy(path[i]);
     m.scale.setScalar(0.21 * (1 - i / path.length));
   });
@@ -403,7 +413,7 @@ export function render(game, aim, elapsed, win, delta) {
   trail.forEach((m, i) => {
     m.visible = !!aim && !landed;
     if (!m.visible) return;
-    const t = i * 0.075;
+    const t = i * (aim.y > 17 ? 0.108 : 0.075);
     m.position.copy(p).addScaledVector(aim, t);
     m.position.y -= (gravity * t * t) / 2;
     const ground = surface(m.position);
@@ -415,7 +425,8 @@ export function render(game, aim, elapsed, win, delta) {
       marker.position.copy(m.position);
       marker.position.y = ground + 0.18;
     }
-    m.scale.setScalar(0.15 - i * 0.002);
+    m.material.color.set(i % 2 ? white : aim.y > 16.05 ? orange : green);
+    m.scale.setScalar((aim.y > 16.05 ? 0.22 : 0.15) - i * 0.002);
   });
   for (const f of fx)
     if (f.life > 0) {
@@ -432,9 +443,10 @@ export function render(game, aim, elapsed, win, delta) {
     m.visible = !game.found.has(i);
     m.rotation.y = Math.sin(elapsed * 1.4 + i) * 0.32;
   });
-  focus.lerp(p, 1 - Math.exp(-delta * 10));
+  // Lead the elastic body at high speeds so it stays on screen during ricochets.
+  focus.lerp(p, 1 - Math.exp(-delta * (game.v.lengthSq() > 450 ? 24 : 12)));
   const portrait = camera.aspect < 0.85;
-  const distance = (portrait ? 13 : 10) + Math.min(6, game.v.length() * 0.22);
+  const distance = (portrait ? 13 : 10) + Math.min(10, game.v.length() * 0.24);
   const zoom = aim
     ? Math.min(
         46,
@@ -443,12 +455,20 @@ export function render(game, aim, elapsed, win, delta) {
           0.94,
       )
     : 0;
+  // Retain contrast when pulling the camera far above the roofs.
+  scene.fog.density = 0.0185 / (1 + zoom * 0.026);
   const target = temp.copy(focus);
+  if (!aim && !win) target.addScaledVector(game.v, 0.085);
   target.y = focus.y * 0.88 + 0.4;
-  const blend = camera.position.lengthSq() ? 1 - Math.exp(-delta * 8) : 1;
+  const blend = camera.position.lengthSq()
+    ? 1 - Math.exp(-delta * (game.v.lengthSq() > 450 && !aim ? 17 : 9))
+    : 1;
   if (aim) {
-    target.x += aim.x * endTime * 0.27;
-    target.z += aim.z * endTime * (aim.z > 0 ? 0.56 : 0.25);
+    const over = Math.max(0, (aim.y - 16) / 10.2);
+    const limit = (distance + zoom) * camera.aspect * 0.23;
+    target.x += T.MathUtils.clamp(aim.x * endTime * 0.27, -limit, limit);
+    target.z +=
+      aim.z * endTime * (aim.z > 0 ? 0.56 - over * 0.34 : 0.25 - over * 0.09);
   }
   camera.position.lerp(
     target
@@ -457,12 +477,14 @@ export function render(game, aim, elapsed, win, delta) {
     blend,
   );
   target.z -= aim ? 0 : 2.8;
-  target.y += 0.5;
+  target.y += game.shots === 0 && !aim ? 1.06 : 0.5;
   look.lerp(target, blend);
   target.copy(look);
   if (win) {
     camera.position.lerp(
-      new V(10, 5.5, -56 + Math.max(10.5, 10.2 / camera.aspect)),
+      sign.position
+        .clone()
+        .add(new V(0, 0, Math.max(11.8, 10.2 / camera.aspect))),
       finish,
     );
     target.lerp(sign.position, finish);
@@ -480,6 +502,6 @@ export function render(game, aim, elapsed, win, delta) {
       b.top > p.y + dz * slope - 0.3
     );
   }
-  sign.visible = p.z > -57 || !!win || Math.abs(p.x - 10) > 4.5 || !!aim;
+  sign.visible = p.z > -57 || !!win || Math.abs(p.x - goal[0]) > 4.5 || !!aim;
   renderer.render(scene, camera);
 }

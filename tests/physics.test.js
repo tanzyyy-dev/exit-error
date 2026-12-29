@@ -67,3 +67,29 @@ test("a launch pad adds vertical energy and reset preserves the shot counter", (
   assert.equal(g.rest, true);
   assert.equal(g.pin, null);
 });
+
+import { generate } from "../src/world.js";
+test("generated stages are repeatable and both gold impulses lead to an ace", () => {
+  assert.deepEqual(generate(7525), generate(7525));
+  assert.notDeepEqual(generate(7525), generate(7526));
+  for (let i = 0; i < 64; i++) {
+    const stage = generate(i * 1537);
+    const events = [],
+      g = new Game((kind) => events.push(kind), stage);
+    advance(g, i * 2);
+    g.launch(shot(stage.rings[0][0] / 14, -1));
+    advance(g, 500);
+    assert.ok(g.won, "stage " + i * 1537);
+    assert.equal(g.shots, 1);
+    assert.deepEqual(events, ["shot", "ring", "boost", "ring", "boost", "win"]);
+  }
+});
+test("overdrive reaches beyond the usual landing area and can be redirected", () => {
+  const g = new Game();
+  g.launch(shot(0, -1.8));
+  advance(g, 120);
+  assert.ok(g.p.z < -26 && g.p.y > 13);
+  g.launch(shot(1, 0));
+  advance(g, 30);
+  assert.ok(g.p.x > 3 && g.shots === 2);
+});
