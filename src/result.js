@@ -208,5 +208,5 @@ export function printCard(result, seed) {
   }
   rect(54, 1090, 972, 3, "#c3d8cc");
   label(comment, 540, 1185, 44, ink, "center");
-  return canvas.toDataURL("image/png");
+  return canvas;
 }

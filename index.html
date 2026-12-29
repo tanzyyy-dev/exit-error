@@ -89,9 +89,18 @@
       <small></small><button class="shuffle">次の街へ　↗</button>
       <div class="pair">
         <button id="again">同じ街でもう一度</button
-        ><a id="save" download>画像を保存 ↓</a>
+        ><button id="save">画像を保存 ↓</button>
       </div>
     </section>
+    <dialog id="export" aria-label="リザルト画像を保存">
+      <img alt="帰還ポーズと採点結果" width="1080" height="1260" />
+      <div>
+        <p id="saveHint" role="status"></p>
+        <button id="share" hidden>共有して保存</button>
+        <a id="download" download>PNGをダウンロード ↓</a>
+        <button id="dismiss">リザルトに戻る</button>
+      </div>
+    </dialog>
     <script type="module" src="./src/main.js"></script>
   </body>
 </html>

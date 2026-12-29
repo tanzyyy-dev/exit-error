@@ -221,8 +221,23 @@ try {
       await page.locator("section").waitFor();
       assert.match(await page.locator("section").innerText(), /1 SHOT/);
       await snap(mobile ? "phone-ace" : "ace");
+      const activate = (selector) =>
+        mobile ? page.locator(selector).tap() : page.locator(selector).click();
+      await activate("#save");
+      const image = page.locator("#export img");
+      await image.evaluate((img) => img.decode());
+      assert.deepEqual(
+        await image.evaluate((img) => [img.naturalWidth, img.naturalHeight]),
+        [1080, 1260],
+      );
+      await snap(mobile ? "phone-export" : "export");
       const download = page.waitForEvent("download", { timeout: 5000 });
-      await page.locator("#save").click();
+      await activate("#download");
+      assert.match(
+        (await download).suggestedFilename(),
+        /^EXIT-ERROR-00000-\d+pt\.png$/,
+      );
+      await activate("#dismiss");
       const path =
         "output/playwright/" + (mobile ? "phone-card" : "card") + ".png";
       await (await download).saveAs(path);

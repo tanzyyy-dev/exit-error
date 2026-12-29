@@ -477,3 +477,54 @@ section .shuffle {
     font-size: 4vw;
   }
 }
+#export {
+  padding: 16px;
+  text-align: center;
+  touch-action: pan-y;
+}
+#export img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 55vh;
+  object-fit: contain;
+  -webkit-touch-callout: default;
+  -webkit-user-select: auto;
+  user-select: auto;
+  touch-action: auto;
+}
+#saveHint {
+  white-space: pre-line;
+  font-size: 13px;
+  margin: 10px 0;
+}
+#download,
+#export button {
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  height: 42px;
+  margin-top: 6px;
+}
+#download {
+  background: #122c29;
+  color: white;
+  border-radius: 24px;
+  text-decoration: none;
+}
+#dismiss {
+  background: #eef8f3;
+  color: #008650;
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  #export[open] {
+    display: grid;
+    grid-template-columns: 44% 1fr;
+    align-items: center;
+    gap: 12px;
+    width: min(85vw, 580px);
+  }
+  #export img {
+    max-height: 76vh;
+  }
+}

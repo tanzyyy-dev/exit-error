@@ -98,7 +98,7 @@ function event(kind) {
     $("#beauty").textContent = result.beauty;
     $("#art").textContent = result.art;
     $("#comment").textContent = result.comment;
-    $("#save").removeAttribute("href");
+
     burst(game.p, 48);
     if (game.shots === 1) {
       $("#show").hidden = false;
@@ -186,6 +186,50 @@ $("#reset").onclick = () => {
     game.reset();
   }
 };
+const panel = $("#export"),
+  preview = $("#export img"),
+  download = $("#download"),
+  share = $("#share");
+const tip = "画像の長押し・右クリックでも保存できます。";
+function clearCard() {
+  panel.close();
+  if (download.protocol === "blob:") URL.revokeObjectURL(download.href);
+  download.removeAttribute("href");
+  preview.removeAttribute("src");
+  share.hidden = true;
+  share.onclick = null;
+}
+function prepareCard(result, id) {
+  const name =
+    "EXIT-ERROR-" + String(id).padStart(5, "0") + "-" + result.art + "pt.png";
+  const card = printCard(result, id);
+  $("#save").disabled = true;
+  // Prepare the file before the tap so native sharing keeps user activation.
+  card.toBlob((blob) => {
+    if (game.result !== result) return;
+    download.download = name;
+    download.href = preview.src = blob
+      ? URL.createObjectURL(blob)
+      : card.toDataURL("image/png");
+    $("#save").disabled = false;
+    $("#saveHint").textContent = tip;
+    if (!blob || !navigator.share || !navigator.canShare || !window.File)
+      return;
+    const data = { files: [new File([blob], name, { type: "image/png" })] };
+    if (!navigator.canShare(data)) return;
+    share.hidden = false;
+    share.onclick = async () => {
+      try {
+        await navigator.share(data);
+      } catch (error) {
+        if (error.name !== "AbortError" && game.result === result)
+          $("#saveHint").textContent = "共有できませんでした。\n" + tip;
+      }
+    };
+  }, "image/png");
+}
+$("#save").onclick = () => panel.showModal();
+$("#dismiss").onclick = () => panel.close();
 function updateStage() {
   $("#original").hidden = !seed;
   $("#stage").textContent = "STAGE " + String(seed).padStart(5, "0") + "  ▾";
@@ -217,6 +261,7 @@ $("#retry").onclick = $("#again").onclick = () => restart(game.stage);
 function restart(stage) {
   cancel();
   stages.close();
+  clearCard();
   $("#show").hidden = true;
   $("#toast").textContent = "";
   acc = 0;
@@ -247,7 +292,7 @@ function frame(ms) {
   const { rings, goal } = game.stage;
   const d = last ? Math.min(0.067, (ms - last) / 1000) : 0.016;
   last = ms;
-  if (!stages.open && !dialog.open) {
+  if (!stages.open && !dialog.open && !panel.open) {
     elapsed += d;
     intro += d;
     const touring = intro < introDuration;
@@ -294,14 +339,7 @@ function frame(ms) {
               ? "奇跡の帰還"
               : "帰還完了";
         $("section").hidden = false;
-        const save = $("#save");
-        save.download =
-          "EXIT-ERROR-" +
-          String(seed).padStart(5, "0") +
-          "-" +
-          game.result.art +
-          "pt.png";
-        save.href = printCard(game.result, seed);
+        prepareCard(game.result, seed);
       }
     }
     $("#hint").hidden = touring || game.won || (!drag && game.shots > 0);
