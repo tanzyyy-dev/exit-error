@@ -7,6 +7,7 @@ import { render, burst, resize } from "./view.js";
 import { generate, stageFromHash, nextStage } from "./world.js";
 const $ = (s) => document.querySelector(s),
   canvas = $("canvas"),
+  launch = $("#launch"),
   dialog = $("#guide"),
   stages = $("#stages"),
   collection = $("#collection");
@@ -81,6 +82,8 @@ try {
   music = localStorage.getItem("exit-error-music") !== "off";
 } catch {}
 function updateSound() {
+  $("#startAudio").textContent = sound ? "サウンド ON" : "サウンド OFF";
+  $("#startAudio").setAttribute("aria-pressed", String(sound));
   $("#audio").classList.toggle("muted", !sound);
   $("#audio").setAttribute("aria-pressed", String(sound));
   $("#music").textContent = music ? "BGM　ON" : "BGM　OFF";
@@ -101,7 +104,7 @@ function skip() {
   $("#intro").hidden = true;
 }
 function enable() {
-  if (!sound || !window.AudioContext) return;
+  if (launch.open || !sound || !window.AudioContext) return;
   if (!ctx) {
     ctx = new AudioContext();
     audio = orchestra(ctx);
@@ -361,6 +364,7 @@ let quality = 1,
 window.onresize = () => {
   cancel();
   resize(quality);
+  if (launch.open) render(game, null, 0, 0, 0);
 };
 document.onvisibilitychange = () => {
   if (document.hidden) ctx?.suspend();
@@ -474,4 +478,21 @@ function frame(ms) {
   }
   requestAnimationFrame(frame);
 }
-requestAnimationFrame(frame);
+
+// Warm the scene once. The intro clock and audio both wait for the gesture.
+launch.oncancel = (e) => e.preventDefault();
+$("#startAudio").onclick = () => {
+  sound = !sound;
+  saveSound();
+};
+$("#start").onclick = () => {
+  if (!launch.open) return;
+  launch.close();
+  document.body.classList.remove("opening");
+  requestAnimationFrame(frame);
+  enable();
+  tone(440, 660, 0.14);
+  tone(660, 880, 0.16, 0.095);
+};
+launch.showModal();
+render(game, null, 0, 0, 0);

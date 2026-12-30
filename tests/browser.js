@@ -48,8 +48,28 @@ try {
           path: "output/playwright/" + name + ".png",
           timeout: 5000,
         });
+      await page.locator("#start").waitFor();
+      await snap(mobile ? "phone-launch-screen" : "launch-screen");
+      assert.equal(await page.evaluate(() => !!window.meter), false);
+      if (mobile) await page.locator("#start").tap();
+      else await page.locator("#start").click();
       await page.waitForTimeout(450);
+      assert.equal(await page.locator("#intro").isVisible(), true);
+      assert.equal(await page.locator("#shots").textContent(), "00");
+      assert.ok(
+        await page.evaluate(
+          () => window.meter?.context.state === "running" && window.peak > 0.01,
+        ),
+      );
       await snap(mobile ? "phone-intro" : "intro");
+      // The two startup tones have ended. Check the score before the first drag.
+      await page.evaluate(() => {
+        window.peak = 0;
+      });
+      await page.waitForTimeout(420);
+      const introPeak = await page.evaluate(() => window.peak);
+      console.log("intro music peak", introPeak);
+      assert.ok(introPeak > 0.005 && introPeak < 1);
       await page.locator("#intro").waitFor({ state: "hidden", timeout: 8000 });
       await snap(mobile ? "phone" : "start");
 
@@ -310,6 +330,18 @@ try {
       await snap(mobile ? "phone-titles" : "titles");
       await page.locator("#resume").click();
       await page.reload();
+      await page.locator("#startAudio").click();
+      assert.equal(
+        await page.locator("#startAudio").getAttribute("aria-pressed"),
+        "false",
+      );
+      await page.reload();
+      await page.locator("#start").click();
+      assert.equal(
+        await page.locator("#audio").getAttribute("aria-pressed"),
+        "false",
+      );
+      assert.equal(await page.evaluate(() => !!window.meter), false);
       await page.locator("#honors").click();
       assert.match(
         await page.locator("#records").innerText(),

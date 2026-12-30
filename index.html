@@ -11,7 +11,19 @@
     <link rel="stylesheet" href="./src/style.css" />
     <link rel="icon" href="data:," />
   </head>
-  <body>
+  <body class="opening">
+    <dialog id="launch" aria-labelledby="logo">
+      <div>
+        <h2 id="logo"><i></i>EXIT <em>ERROR</em></h2>
+        <p>物理法則を無視して、非常口に帰れ。</p>
+      </div>
+      <div>
+        <button id="start" autofocus>
+          <span aria-hidden="true">▶</span> スタート
+        </button>
+        <button id="startAudio" aria-label="サウンド"></button>
+      </div>
+    </dialog>
     <header>
       <h1><i></i>EXIT <em>ERROR</em></h1>
       <button id="stage" aria-label="ステージ選択"></button>
@@ -52,7 +64,7 @@
         <circle cx="12" cy="5" r="3" /></svg
       ><span>引っぱって、はなす</span>
     </div>
-    <div id="intro"><b>ここがゴール！</b><span>▼</span></div>
+    <div id="intro" hidden><b>ここがゴール！</b><span>▼</span></div>
     <div id="combo" hidden></div>
     <div id="unlock" role="status" hidden></div>
     <dialog id="collection" aria-label="称号と記録">
