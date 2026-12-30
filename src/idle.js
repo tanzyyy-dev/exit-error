@@ -95,25 +95,20 @@ export class Idle {
     const ramp = Math.min(1, t / 0.45, (2.8 - t) / 0.52);
     this.weight = ramp * ramp * (3 - 2 * ramp);
     this.sway = (0.055 + 0.16 * growth) * Math.sin(5 * t);
-    this.lift = growth * 0.09 * Math.sin(14 * t) * Math.exp(-1.7 * t);
+    this.dip = -0.055 * (1 - Math.cos(5 * t));
   }
   apply(joints, game) {
     if (!this.weight) return;
     const shape = poses[this.index],
       root = game.p;
-    const [hip, shoulder] = joints;
-    // Carry the spring offsets with the posed torso.
-    for (let i = game.nodes.length; i < joints.length; i++)
-      joints[i].addScaledVector(shoulder, -0.68).addScaledVector(hip, -0.32);
     shape.forEach(([x, y], i) => {
-      const joint = joints[i],
+      // Mirror the limb assignment too, so the elbows never swap sides
+      // through the torso during the blend into a reflected stance.
+      const index = this.side < 0 && i >= 3 ? 3 + ((i - 3) ^ 2) : i;
+      const joint = joints[index],
         sway = i === 0 ? this.sway : i <= 2 ? -this.sway * 0.38 : 0;
       joint.x += this.weight * (root.x + this.side * (x + sway) - joint.x);
-      joint.y += this.weight * (root.y + y - joint.y);
+      joint.y += this.weight * (root.y + y + (i < 7 ? this.dip : 0) - joint.y);
     });
-    for (let i = game.nodes.length; i < joints.length; i++) {
-      joints[i].addScaledVector(shoulder, 0.68).addScaledVector(hip, 0.32);
-      joints[i].y += this.lift * this.weight;
-    }
   }
 }

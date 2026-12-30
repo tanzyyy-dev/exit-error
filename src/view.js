@@ -329,7 +329,34 @@ function buildCity(stage) {
 const skin = mat(0x009f56);
 skin.roughness = 0.31;
 const flat = new T.MeshBasicMaterial({ color: 0x00884e, fog: false });
-const points = Array.from({ length: pose.length + 2 }, () => mesh(ball, skin));
+// Pull the upper cap inward and distribute the spring displacement toward
+// the lower half. Blend back to round joints for the flat result stamp.
+function chestMesh(side) {
+  const geo = ball.clone();
+  const pos = geo.attributes.position;
+  const cap = pos.clone(),
+    follow = pos.clone();
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i);
+    const upper = T.MathUtils.smoothstep(y, -0.5, 1);
+    cap.setXYZ(
+      i,
+      pos.getX(i) * (1 - 0.13 * upper) - side * 0.31 * upper,
+      y * (1 + 0.1 * upper),
+      pos.getZ(i) * (1 - 0.19 * upper) - 0.46 * upper,
+    );
+    follow.setXYZ(i, pos.getX(i), y + 0.32 * (0.4 - upper), pos.getZ(i));
+  }
+  geo.morphAttributes.position = [cap, follow];
+  return mesh(geo, skin);
+}
+const points = [
+  ...pose.map(() => mesh(ball, skin)),
+  chestMesh(-1),
+  chestMesh(1),
+];
+const torsoBasis = new T.Matrix4(),
+  pullRotation = new T.Quaternion();
 const limbs = edges.map(() => mesh(cylinder, skin));
 const trail = Array.from({ length: 23 }, (_, i) =>
   mesh(ball, new T.MeshBasicMaterial({ color: i % 2 ? 0xffffff : 0x00cc78 })),
@@ -417,7 +444,7 @@ const streak = path.map((_, i) => {
 let pathTime = 0;
 const joints = points.map(() => new V());
 const standard = new V();
-export function render(game, aim, elapsed, win, delta, intro = 3, idle) {
+export function render(game, aim, elapsed, win, delta, intro = 3) {
   if (scenery?.stage !== game.stage) {
     scenery = buildCity(game.stage);
     camera.position.setScalar(0);
@@ -456,8 +483,13 @@ export function render(game, aim, elapsed, win, delta, intro = 3, idle) {
     const chest = i >= nodes.length;
     points[i].visible = !chest || game.radius > 0;
     if (!points[i].visible) continue;
-    const source = chest ? game.bust[i - nodes.length] : nodes[i];
-    const pos = tension(joints[i].copy(source.p), chest ? 1 : i, aim);
+    const source = chest
+      ? game.bust[i - nodes.length].p
+      : aim
+        ? nodes[i].p
+        : game.joints[i];
+    const pos = joints[i].copy(source);
+    if (aim && !chest) tension(pos, i, aim);
     if (win) {
       const mark = game.result.points[i];
       pos.lerp(
@@ -470,7 +502,20 @@ export function render(game, aim, elapsed, win, delta, intro = 3, idle) {
       (chest ? game.radius : jointRadius(i)) * stampScale,
     );
   }
-  idle.apply(joints, game);
+  if (aim && game.radius)
+    game.chest.project(joints, nodes.length, pullRotation);
+  if (game.radius) {
+    const { right, up, front } = game.chest;
+    torsoBasis.makeBasis(right, up, front);
+    game.bust.forEach((b, i) => {
+      const m = points[nodes.length + i];
+      m.quaternion.setFromRotationMatrix(torsoBasis);
+      if (aim) m.quaternion.premultiply(pullRotation);
+      const shape = (1 - finish) * Math.min(1, game.radius / 0.22);
+      m.morphTargetInfluences[0] = shape;
+      m.morphTargetInfluences[1] = (shape * b.lag.y) / game.radius;
+    });
+  }
   points.forEach((m, i) => m.position.copy(joints[i]));
   edges.forEach(([a, b], i) => {
     const m = limbs[i],

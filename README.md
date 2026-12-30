@@ -66,3 +66,9 @@ npm run check:browser
 - src/main.js が入力と進行、src/audio.js が Web Audio によるオリジナルのスウィング曲と効果音、src/result.js が撮影角度の選択と採点、画像出力を担当します。外部の画像・フォント・音源・モデル・配信サービスは不要です。
 
 権利については [LICENSE](LICENSE) と [Three.js のライセンス](public/THREE-LICENSE.txt) を参照してください。
+
+### ポーズと揺れ
+
+[NatuPy の数式解説](https://github.com/mino-minomushi/NatuPy/blob/main/docs/MODEL.md)を参考に、胸郭に固定した座標で左右の揺れを計算しています。腰と肩の向き、腕の上がり方、左右の付け根の加速度が入力です。上下よりも横と奥行きの動きを抑え、伸びが大きいほど強く引き戻します。待機中のポーズと揺れは同じ120 Hzで更新します。照準を引く間は揺れを一時停止し、伸びた胴体に合わせて向きを変えます。
+
+本作独自のピクトグラム用の近似で、NatuPyのコード・係数・モデルデータは使用していません。

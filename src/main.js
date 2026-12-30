@@ -216,6 +216,7 @@ canvas.onpointerdown = (e) => {
   if (drag || game.won || e.button !== 0 || stages.open || dialog.open) return;
   skip();
   enable();
+  idle.reset();
   canvas.setPointerCapture(e.pointerId);
   drag = { id: e.pointerId, x: e.clientX, y: e.clientY, power: 0 };
 };
@@ -391,14 +392,14 @@ function frame(ms) {
         game.shots === 1 && game.relay === 2 && game.p.z < goal[2] + 7;
       acc += d * (slow ? 0.35 : 1);
       while (acc >= dt) {
-        game.step();
+        idle.tick(game, dt, !motion.matches && !touring);
+        game.step(idle);
         acc -= dt;
       }
     }
     if (game.rest && !game.won) chain = 0;
     $("#combo").hidden = chain < 2 || game.won;
     if (chain >= 2) write("#combo", chain + " COMBO");
-    idle.tick(game, d, !motion.matches && !touring && !drag && !game.won);
 
     if (game.won) {
       const ace = game.shots === 1;
@@ -469,7 +470,6 @@ function frame(ms) {
       win,
       d,
       touring ? (introDuration < 2 ? 0 : intro) : 3,
-      idle,
     );
   }
   requestAnimationFrame(frame);
