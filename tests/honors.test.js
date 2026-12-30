@@ -44,7 +44,7 @@ test("posing never moves the physics rig, repeats immediately or persists during
     idle = new Idle();
   game.found.add(0);
   game.reset();
-  const nodes = [...game.nodes, ...game.bust];
+  const nodes = game.nodes;
   const before = nodes.map((n) => n.p.clone());
   let previous = -1;
   for (let i = 0; i < 20; i++) {
@@ -79,4 +79,20 @@ test("100 bounces are reachable by alternating airborne launches across the firs
     if (count > before) g.launch(shot(-Math.sign(g.p.x) * 1.7, 0));
   }
   assert.equal(count, 100);
+});
+
+test("challenge cosmetics and first-shot flags persist without consuming a free ace streak", () => {
+  let saved = loadStats('{"wins":29,"run":4,"art":96,"rings":55}');
+  for (let i = 1; i <= 10; i++) {
+    updateStats(saved, { clear: i, lives: 1 });
+    updateStats(saved, { clear: i, lives: 3 });
+    updateStats(saved, { clear: i, lives: 3 });
+    saved = loadStats(JSON.stringify(saved));
+    assert.equal(saved.perfect, i);
+    assert.equal(saved.cleared, i);
+  }
+  assert.equal(saved.lastLife, 1);
+  assert.equal(saved.wins, 29);
+  assert.equal(saved.rings, 55);
+  assert.equal(saved.run, 4);
 });

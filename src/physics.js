@@ -1,5 +1,5 @@
 import { Vector3 as V } from "three";
-import { Chest } from "./chest.js";
+import { courseStep, miss } from "./course.js";
 import { world } from "./world.js";
 export const dt = 1 / 120,
   gravity = 24;
@@ -8,8 +8,10 @@ const axis = new V(0, 0, 1),
   up = new V(0, 1, 0),
   tmp = new V(),
   n = new V();
-// The full nine-ring silhouette stays smaller per side than the head.
-const bustRadius = (count) => (count ? 0.094 + 0.029 * Math.min(count, 9) : 0);
+export const levels =
+  "通常運転 弾性向上 加速開始 ゴム人間 高反発 暴走予備軍 超弾性 制御困難 物理法則崩壊 完全なる非常事態".split(
+    " ",
+  );
 export const pose = [
   [0, 0, 0],
   [0.32, 0.88, 0],
@@ -73,16 +75,15 @@ export class Game {
     this.nodes = pose.map(() => ({ p: new V(), v: new V() }));
     this.p = this.nodes[0].p;
     this.v = this.nodes[0].v;
-    this.chest = new Chest(pose[1]);
-    this.bust = this.chest.parts;
+    this.index = 0;
+    this.hits = [];
+    this.forces = [];
     this.joints = pose.map(() => new V());
     this.reset();
   }
   reset(x = 0, y = 3.1, z = 2) {
     this.wave = 0;
     this.p.set(x, y, z);
-    this.chest.reset();
-    this.radius = bustRadius(this.found.size);
     this.nodes.forEach(({ p, v }, i) => {
       if (i) p.copy(this.p).add(tmp.fromArray(pose[i]));
       v.setScalar(0);
@@ -97,10 +98,11 @@ export class Game {
     this.relay = 0;
     this.pin = null;
     this.rest = true;
-    this.stepBust();
+    this.sync();
   }
   launch(v) {
-    if (this.won) return;
+    if (this.won || this.failed || (this.stage.id && this.shots)) return;
+    this.fired = this.time;
     this.relay = 0;
     this.pin = null;
     this.cool = 0.22;
@@ -132,7 +134,9 @@ export class Game {
     this.p[axis] = edge;
     const speed = -this.v[axis] * inward;
     if (speed <= 0) return;
-    this.v[axis] = inward * Math.max(27, speed);
+    this.v[axis] =
+      inward *
+      Math.max(27 + this.level * 3.6, speed * (1 + this.level * 0.045));
     this.v.y = Math.max(this.v.y, this.p.y < 9 ? 14 : 6);
     this.rest = false;
     this.hit("bounce", speed + 12);
@@ -165,7 +169,10 @@ export class Game {
     const speed = -v.dot(n);
     if (speed <= 0) return;
     const spring = b.type === "bounce" || b.type === "pad";
-    v.addScaledVector(n, speed * (spring ? 1.32 : speed > 4 ? 1.39 : 1));
+    v.addScaledVector(
+      n,
+      speed * (spring ? 1.32 : speed > 4 ? 1.39 + this.level * 0.056 : 1),
+    );
     if (i) {
       if (speed > 6) this.v.addScaledVector(n, Math.min(speed * 0.045, 1));
       return;
@@ -173,7 +180,11 @@ export class Game {
     if (spring && this.impact <= 0) {
       v.addScaledVector(
         n,
-        Math.max(0, (b.type === "pad" ? 28 : 27) - v.dot(n)),
+        Math.max(
+          0,
+          (b.type === "pad" ? 28 + this.level * 1.5 : 27 + this.level * 3) -
+            v.dot(n),
+        ),
       );
       v.y = Math.max(14, v.y);
       this.hit("bounce", speed + 10);
@@ -192,7 +203,10 @@ export class Game {
     this.rest = false;
     this.wave = 0;
     this.impact = 0.13;
-    this.spin = (this.spin > 0 ? -1 : 1) * Math.min(19, s * 0.86);
+    this.spin =
+      (this.spin > 0 ? -1 : 1) *
+      Math.min(19, s * 0.86) *
+      (1 + this.level * 0.1);
     if (kind !== "hit") this.twist = this.spin * -0.68;
     this.event(kind, s);
   }
@@ -220,18 +234,49 @@ export class Game {
     this.rest = false;
     this.event("boost");
   }
-  stepBust(idle) {
+  get level() {
+    return this.found.size;
+  }
+  // Keep delicate adjustments possible even after the ninth ring.
+  aim(x, z) {
+    const v = shot(x, z),
+      power = clamp((Math.hypot(v.x, v.z) - 6) / 15, 0, 1);
+    const gain = power * this.level;
+    v.x *= 1 + gain * 0.115;
+    v.z *= 1 + gain * 0.115;
+    v.y *= 1 + gain * 0.027;
+    return v;
+  }
+  sync(idle) {
     this.nodes.forEach(({ p }, i) => this.joints[i].copy(p));
     if (this.rest) idle?.apply(this.joints, this);
-    this.radius +=
-      (bustRadius(this.found.size) - this.radius) * (1 - Math.exp(-8 * dt));
-    this.chest.step(this, this.joints, dt, gravity);
+  }
+  // After the last launch there is no steering. Only stretch time when
+  // the simulated arc crosses the goal before touching the landing deck.
+  get approaching() {
+    if (
+      !this.stage.id ||
+      this.hold ||
+      this.index !== this.stage.machines.length ||
+      this.failed ||
+      this.won
+    )
+      return false;
+    const t = (this.target.z + 1.89 - this.p.z) / this.v.z;
+    if (t < 0 || t > 0.26) return false;
+    const y = this.p.y + this.v.y * t - (gravity * t * (t + dt)) / 2;
+    return (
+      Math.abs(this.p.x + t * this.v.x - this.target.x) < 2.95 &&
+      y > this.target.y - 1.1 &&
+      y < this.target.y + 2.85 &&
+      this.p.y > this.target.y - 1.1
+    );
   }
   step(idle) {
     const { blocks, rotors, hooks, rings } = this.stage,
       target = this.target;
     const previousZ = this.p.z;
-    if (this.won) return;
+    if (this.won || this.failed) return;
     this.time += dt;
     this.cool -= dt;
     this.impact -= dt;
@@ -244,20 +289,21 @@ export class Game {
       p.y > 60 ||
       Math.abs(p.x) > 35 ||
       p.z > 17 ||
-      p.z < -69
+      p.z < (this.stage.id ? target.z - 4 : -69)
     ) {
+      if (this.stage.id) return miss(this, "コースアウト！");
       this.reset();
       this.event("rescue");
       return;
     }
-    if (this.pin) {
+    if (this.pin && !this.stage.id) {
       const { point, index } = this.pin;
       const delta = tmp.copy(point).sub(p),
         stretch = delta.length();
       this.pin.age += dt;
       v.addScaledVector(delta, dt * 12).multiplyScalar(0.994);
       if (stretch > 7.2 || this.pin.age > 0.58) {
-        v.copy(delta).setLength(19 + stretch * 3.4);
+        v.copy(delta).setLength(19 + stretch * 3.4 + this.level * 3);
         v.y = Math.max(17, v.y + 13);
         this.relay = 0;
         this.pin = null;
@@ -265,12 +311,17 @@ export class Game {
         this.hit("snap", 22);
       } else nodes[index].p.copy(point);
     }
-    if (!this.rest) {
+    if (!this.rest && !this.hold) {
       v.y -= gravity * dt;
-      v.clampLength(0, 47);
+      v.clampLength(0, this.stage.id ? 84 : 47 + this.level * 3);
+      v.y = Math.min(v.y, Math.sqrt(48 * Math.max(0, 57 - p.y)));
       p.addScaledVector(v, dt);
       if (this.stage.bumper) this.deflect(this.stage.bumper);
       for (const b of blocks) this.contact(0, b);
+    }
+    if (this.stage.id) {
+      courseStep(this, previousZ);
+      if (this.failed) return;
     }
     for (const [x, y, z] of rotors) {
       if (Math.abs(p.y - y) > 1.6 || Math.hypot(p.x - x, p.z - z) > 6) continue;
@@ -281,7 +332,7 @@ export class Game {
       n.set(p.x - x - t * c, 0, p.z - z + t * s);
       if (n.length() < 1.48 && this.impact <= 0) {
         v.set(-s * t, 0, -c * t)
-          .setLength(31)
+          .setLength(31 + this.level * 3)
           .setY(17);
         this.hit("bounce", 23);
       }
@@ -298,8 +349,9 @@ export class Game {
     }
     const flutter = this.rest
       ? 0
-      : Math.min(1, v.length() / 18 + Math.abs(this.spin) * 0.025);
-    this.wave += dt * (15 + Math.min(20, v.length() * 0.52));
+      : Math.min(1, v.length() / 18 + Math.abs(this.spin) * 0.025) *
+        (1 + this.level * 0.115);
+    this.wave += dt * (15 + this.level * 1.4 + Math.min(20, v.length() * 0.52));
     for (let i = 1; i < nodes.length; i++) {
       const node = nodes[i];
       if (this.pin?.index === i) {
@@ -309,7 +361,11 @@ export class Game {
       tmp
         .fromArray(pose[i])
         .multiplyScalar(
-          1 + flutter * (0.47 + 0.63 * Math.sin(this.wave - i * 0.57)),
+          1 +
+            (this.time - this.pulse > 0 && this.time - this.pulse < 0.48
+              ? 0.28 * Math.sin((this.time - this.pulse) * 17 - i * 0.57)
+              : 0) +
+            flutter * (0.47 + 0.63 * Math.sin(this.wave - i * 0.57)),
         )
         .applyAxisAngle(
           axis,
@@ -320,7 +376,7 @@ export class Game {
         .sub(node.p);
       node.v
         .addScaledVector(tmp, dt * (this.rest ? 300 : i <= 2 ? 145 : 48))
-        .lerp(v, this.rest ? 0.2 : 0.055);
+        .lerp(v, this.rest ? 0.2 : 0.055 - this.level * 0.002);
       node.v.y -= dt * (this.rest ? 0 : 9);
       node.p.addScaledVector(node.v.clampLength(0, 48), dt);
     }
@@ -332,7 +388,11 @@ export class Game {
         d.multiplyScalar(
           ((len -
             lengths[j] *
-              (1 + flutter * (0.68 + 1.05 * Math.sin(this.wave - j * 0.83)))) /
+              (1 +
+                flutter *
+                  (0.68 -
+                    Math.max(0, this.impact) * this.level * 0.5 +
+                    1.05 * Math.sin(this.wave - j * 0.83)))) /
             len) *
             (this.rest ? 0.8 : v.lengthSq() > 550 ? 0.135 : 0.32),
         );
@@ -357,26 +417,29 @@ export class Game {
           }
       }
     }
-    for (const i of [0, 6]) {
-      const [x, y, z] = rings[i];
-      if (previousZ > z && p.z <= z && Math.hypot(p.x - x, p.y - y) < 0.67) {
-        if (i === 0 && v.z < -14) {
-          this.relay = 1;
-          this.boost(rings[6], 106);
-        } else if (i === 6 && this.relay === 1) {
-          this.relay = 2;
-          this.boost(this.stage.goal, 187);
+    if (rings.length)
+      for (const i of [0, 6]) {
+        const [x, y, z] = rings[i];
+        if (previousZ > z && p.z <= z && Math.hypot(p.x - x, p.y - y) < 0.67) {
+          if (i === 0 && v.z < -14) {
+            this.relay = 1;
+            this.boost(rings[6], 106);
+          } else if (i === 6 && this.relay === 1) {
+            this.relay = 2;
+            this.boost(this.stage.goal, 187);
+          }
         }
       }
-    }
     rings.forEach((r, i) => {
       if (!this.found.has(i) && tmp.fromArray(r).distanceTo(p) < 2.65) {
         this.found.add(i);
+        this.pulse = this.time;
         this.event("ring");
       }
     });
-    this.stepBust(idle);
+    this.sync(idle);
     if (
+      (!this.stage.id || this.index === this.stage.machines.length) &&
       Math.abs(p.x - target.x) < 3.4 &&
       Math.abs(p.z - target.z) < 1.9 &&
       Math.abs(p.y - target.y) < 3.3

@@ -7,8 +7,6 @@ export const limbRadius = (i) => (i === 0 ? 0.262 : i === 1 ? 0.115 : 0.16);
 // separated silhouettes while keeping "up" consistent with the landing.
 function photograph(game) {
   const parts = game.nodes.map(({ p }, i) => ({ p, r: jointRadius(i) }));
-  if (game.radius)
-    for (const { p } of game.bust) parts.push({ p, r: game.radius });
   let best = -Infinity,
     photo;
   for (const yaw of [0, -0.45, 0.45, -0.9, 0.9, -1.4, 1.4])
@@ -78,7 +76,7 @@ export function judge(game) {
   );
   const comment =
     game.found.size >= 5
-      ? "重量制限は聞いていません。"
+      ? "弾性検査は不合格です。"
       : art >= 89
         ? "標識史に残る珍ポーズ。"
         : beauty > 76
@@ -86,7 +84,7 @@ export function judge(game) {
           : inverted
             ? "上下逆でも、避難は迅速。"
             : game.found.size >= 3
-              ? "持ち込み手荷物が多すぎます。"
+              ? "全身が反発期です。"
               : stretch > 13
                 ? "身長はただいま推定中。"
                 : beauty < 30
@@ -103,14 +101,15 @@ export function judge(game) {
   };
 }
 
-export function printCard(result, seed) {
+export function printCard(result, seed, resolution = 1) {
   const canvas = document.createElement("canvas");
-  canvas.width = 1080;
-  canvas.height = 1260;
+  canvas.width = 1080 * resolution;
+  canvas.height = 1260 * resolution;
   const c = canvas.getContext("2d"),
     ink = "#102c28",
     green = "#008550",
     paper = "#f6faf5";
+  c.scale(resolution, resolution);
   function rect(x, y, w, h, color) {
     c.fillStyle = color;
     c.fillRect(x, y, w, h);
@@ -146,17 +145,14 @@ export function printCard(result, seed) {
     z: (points[a].z + points[b].z) / 2,
     r: limbRadius(i) * scale,
   }));
-  for (const i of [2, 11, 12])
-    if (points[i]) strokes.push({ a: i, b: i, z: points[i].z, r: points[i].r });
+  strokes.push({ a: 2, b: 2, z: points[2].z, r: points[2].r });
   for (const { a, b, r } of strokes.sort((a, b) => a.z - b.z)) {
     const color =
       a === 2
         ? "#004938"
-        : a >= 11
-          ? "#04af71"
-          : a === 3 || b === 3 || a === 9 || b === 9
-            ? "#036444"
-            : green;
+        : a === 3 || b === 3 || a === 9 || b === 9
+          ? "#036444"
+          : green;
     c.beginPath();
     if (a === b) {
       c.arc(points[a].x, points[a].y, r, 0, Math.PI * 2);

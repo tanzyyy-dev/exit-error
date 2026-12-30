@@ -72,8 +72,7 @@ export class Idle {
       this.reset();
       return;
     }
-    const growth = game.found.size / 9;
-    const wait = game.found.size ? 4.5 - growth * 2 : 6;
+    const wait = 4;
     const before = this.time;
     this.time += delta;
     if (before < wait && this.time >= wait) {
@@ -94,7 +93,7 @@ export class Idle {
     }
     const ramp = Math.min(1, t / 0.45, (2.8 - t) / 0.52);
     this.weight = ramp * ramp * (3 - 2 * ramp);
-    this.sway = (0.055 + 0.16 * growth) * Math.sin(5 * t);
+    this.sway = 0.1 * Math.sin(5 * t);
     this.dip = -0.055 * (1 - Math.cos(5 * t));
   }
   apply(joints, game) {

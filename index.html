@@ -18,12 +18,62 @@
         <p>物理法則を無視して、非常口に帰れ。</p>
       </div>
       <div>
-        <button id="start" autofocus>
-          <span aria-hidden="true">▶</span> スタート
+        <button id="challenge" autofocus>
+          CHALLENGE MODE<small>一投で決めろ。非常口までの長い帰り道。</small>
         </button>
+        <button id="start">
+          FREE MODE<small>跳ねろ。伸びろ。好きなだけ暴れろ。</small>
+        </button>
+        <div class="tools">
+          <button id="awards">称号</button
+          ><button id="gallery">ピクトグラム美術館</button
+          ><button id="settings">設定</button>
+        </div>
         <button id="startAudio" aria-label="サウンド"></button>
       </div>
     </dialog>
+    <dialog id="courses">
+      <h2>CHALLENGE</h2>
+      <p>
+        各面 3 機。1 機につき一投だけ。<br />金の輪を狙って、仕掛けをつなごう。
+      </p>
+      <div id="list"></div>
+      <button class="home">タイトルへ</button
+      ><button class="close">戻る</button>
+    </dialog>
+    <dialog id="lost">
+      <h2>OUT OF SIGNS</h2>
+      <p></p>
+      <button id="continue">この面に再挑戦</button
+      ><button class="home">タイトルへ</button>
+    </dialog>
+    <dialog id="museum">
+      <h2>PICTOGRAM <em>MUSEUM</em></h2>
+      <div id="wall"></div>
+      <button id="sort">芸術点順に並べる</button>
+      <div id="photos"></div>
+      <button class="close">閉じる</button>
+    </dialog>
+    <dialog id="ending">
+      <h2>EXIT <em>ERROR</em></h2>
+      <p>おかえりなさい。</p>
+      <div id="roll"></div>
+      <div id="lastSign"></div>
+      <button class="home">タイトルへ</button
+      ><button class="close">リザルトへ</button>
+    </dialog>
+    <button id="stop" hidden>REPLAY　×</button>
+    <div id="level"></div>
+    <div id="timing" hidden><span></span><i></i></div>
+    <div id="insight" hidden>
+      <svg viewBox="0 0 32 32" aria-label="ひらめいた">
+        <path
+          d="M13 24Q13 21 10 18A8 8 0 1 1 22 18Q19 21 19 24Z"
+          fill="#ffcf36"
+        />
+        <path d="M13 28h6M16 1v2M4 5l2 2M1 14h3M28 5l-2 2M28 14h3" />
+      </svg>
+    </div>
     <header>
       <h1><i></i>EXIT <em>ERROR</em></h1>
       <button id="stage" aria-label="ステージ選択"></button>
@@ -74,7 +124,9 @@
       <button id="resume">ゲームに戻る</button>
     </dialog>
     <div id="toast"></div>
-    <div id="show" hidden><span>★　EXIT ERROR　★</span>HOLE IN ONE</div>
+    <div id="show" hidden>
+      <span>★　EXIT ERROR　★</span><b id="banner">HOLE IN ONE</b>
+    </div>
     <dialog id="stages">
       <h2>STAGE <em id="number"></em></h2>
       <p>
@@ -83,27 +135,34 @@
       <button id="retry">この街で最初から</button>
       <button class="shuffle">別の街を生成　⤨</button>
       <button id="original">最初の街に戻る</button>
-      <button id="back">続ける</button>
+      <button class="home">タイトルへ</button
+      ><button id="highlight">ハイライト</button
+      ><button id="watch">直前のリプレイ</button
+      ><button id="back">続ける</button>
     </dialog>
     <dialog id="guide">
       <h2>EXIT <em>ERROR</em></h2>
-      <p>
-        金の輪の中心を100%の力で射抜くと……？　空に浮かぶオレンジの大玉は、当たった角度で跳ね返ります。
+      <div id="instructions">
+        <p>
+          金の輪の中心を100%の力で射抜くと……？　空に浮かぶオレンジの大玉は、当たった角度で跳ね返ります。
+        </p>
+        <p>
+          <b>どこでもドラッグ</b
+          >　飛びたい方向と逆に引き、離して発射。さらに引くと最大185%の暴走発射。空中でもつかめます。
+        </p>
+        <p>
+          <b>緑のリング</b
+          >で速度と弾性が上がります。オレンジのフックは手足が伸びると自動で外れます。
+        </p>
+        <p>
+          右下の矢印を頼りに看板へ飛び込もう。困ったら右上の ↺
+          で出発地点に戻れます。
+        </p>
+      </div>
+      <p id="rules">
+        金の輪を狙って、飛びたい方向と逆に引こう。離したら操作はできません。緑の輪は到達時の予測位置です。「射程内」は最初の装置に届く目安。中心を狙い、タイミングも変えてみよう。周期バーの黄色い線は前回の発射時点です。
       </p>
-      <p>
-        <b>どこでもドラッグ</b
-        >　飛びたい方向と逆に引き、離して発射。さらに引くと最大185%の暴走発射。空中でもつかめます。
-      </p>
-      <p>
-        <b>緑のリング</b
-        >は寄り道のお楽しみ。オレンジのフックは手足が伸びると自動で外れます。
-      </p>
-      <p>
-        右下の矢印を頼りに看板へ飛び込もう。困ったら右上の ↺
-        で出発地点に戻れます。
-      </p>
-      <button id="music">BGM　ON</button
-      ><button id="close">プレイに戻る</button>
+      <button id="music">BGM　ON</button><button id="close">閉じる</button>
     </dialog>
     <section hidden>
       <h2>帰還完了</h2>
@@ -114,6 +173,12 @@
       <div id="comment"></div>
       <p></p>
       <small></small><button class="shuffle">次の街へ　↗</button>
+      <button id="next">次の看板へ →</button>
+      <div class="pair">
+        <button id="bestClip">珍プレー</button
+        ><button id="replay">リプレイ ↻</button
+        ><button class="home">タイトルへ</button>
+      </div>
       <div class="pair">
         <button id="again">同じ街でもう一度</button
         ><button id="save">画像を保存 ↓</button>

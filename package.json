@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "vite build --base=./ && node scripts/standalone.js",
     "test": "node --test tests/*.test.js",
-    "check:browser": "node tests/browser.js"
+    "check:browser": "node tests/browser.js",
+    "check:tour": "node tests/tour.js"
   },
   "dependencies": {
     "three": "0.188.0"

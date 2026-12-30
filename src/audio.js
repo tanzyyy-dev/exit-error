@@ -243,6 +243,37 @@ export function orchestra(ctx) {
     },
     effect(kind, chain, strength = 20) {
       const s = 1 + Math.min(6, chain) * 0.075;
+      if (kind === "spray") {
+        glide([], 0.45, 0.17, 0, "noise");
+        for (let n = 0; n < 6; n++)
+          glide([270 + n * 89, 599 + n * 135], 0.08, 0.11, n * 0.04, "sine");
+      }
+      if (kind === "recoil")
+        glide(
+          [176, 735 + strength * 90, 320, 1420 + strength * 85, 288],
+          0.33,
+          0.13,
+          0.14,
+          "sine",
+        );
+      if (kind === "combo")
+        glide(
+          [
+            semitone(60 + Math.min(26, chain)),
+            semitone(67 + Math.min(26, chain)),
+          ],
+          0.13,
+          0.085,
+          0.03,
+          "keys",
+        );
+      if (kind === "fit") {
+        glide([], 0.048, 0.31, 0, "noise");
+        glide([260, 46], 0.099, 0.36);
+        [0, 7, 12, 16].forEach((n, i) =>
+          glide([semitone(68 + n)], 0.68, 0.14, 0.05 * i, "keys"),
+        );
+      }
       if (kind === "shot") {
         glide([93, 125, 980, 560, 1660], 0.44, 0.23);
         glide([74, 31], 0.18, 0.32, 0, "sine");

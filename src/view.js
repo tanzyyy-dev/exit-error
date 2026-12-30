@@ -1,3 +1,7 @@
+import { offset } from "./course.js";
+import { workshop } from "./machines.js";
+import { placard } from "./signs.js";
+const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 import { jointRadius, limbRadius } from "./result.js";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -14,7 +18,7 @@ const cube = new T.BoxGeometry(),
   cylinder = new T.CylinderGeometry(1, 1, 1, 16);
 const mat = (color) => new T.MeshStandardMaterial({ color, roughness: 0.58 });
 const scene = new T.Scene(),
-  camera = new T.PerspectiveCamera(48, 1, 0.1, 180);
+  camera = new T.PerspectiveCamera(48, 1, 0.1, 420);
 const renderer = new T.WebGLRenderer({ antialias: true, alpha: false });
 document.body.prepend(renderer.domElement);
 renderer.shadowMap.enabled = true;
@@ -118,7 +122,7 @@ function section(parent = city) {
   parent.add(group);
   return group;
 }
-section(scene);
+const skyline = section(scene);
 for (let i = 0; i < 90; i++) {
   const x = Math.sin(i * 73) * (45 + (i % 9) * 4),
     z = -26 + Math.cos(i * 73) * (57 + (i % 7) * 5);
@@ -130,7 +134,7 @@ for (let i = 0; i < 90; i++) {
 batch();
 group.children[0].castShadow = group.children[0].receiveShadow = false;
 const sightline = new T.Line3();
-let scenery;
+let scenery, subject;
 function buildCity(stage) {
   // Only batched city geometry and its printed labels belong to this stage.
   city.traverse((m) => {
@@ -141,6 +145,7 @@ function buildCity(stage) {
   });
   city.clear();
   const { blocks, rotors, hooks, rings, goal, bumper } = stage;
+  skyline.position.z = stage.id ? goal[2] - 86 : 0;
   const occluders = [];
   for (const b of blocks) {
     const { x, z, w, d, top: h, type } = b;
@@ -314,49 +319,75 @@ function buildCity(stage) {
     batch();
   }
 
+  const machines = stage.id
+    ? workshop(stage, {
+        box,
+        disc,
+        print,
+        section,
+        batch,
+        hoop,
+        sphere: (x, y, z, r, c) => {
+          const part = mesh(ball, c, x, y, z, group);
+          part.scale.setScalar(r);
+          return part;
+        },
+      })
+    : [];
   const sign = section();
   sign.position.set(...goal);
   box(0, 0, 0, 7.5, 4.8, 0.56, ink);
   box(0, 0, 0.3, 7.26, 4.56, 0.12, white);
-  box(0, 0, 0.38, 7, 4.28, 0.08, 0x00975b);
-  box(-0.75, 0, 0.445, 3.28, 3.85, 0.03, white);
-  box(2, 0, 0.46, 2.28, 0.36, 0.06);
-  for (const s of [-1, 1])
-    box(2.69, 0.45 * s, 0.46, 1.52, 0.38, 0.06).rotation.z = (-s * Math.PI) / 4;
-  batch();
-  return { stage, occluders, posts, fans, loops, reflector, sign };
+  let preview;
+  if (stage.id) {
+    print(
+      0,
+      2.97,
+      0,
+      6.4,
+      0.84,
+      stage.name,
+      "#fff",
+      "#" + stage.color.toString(16).padStart(6, "0"),
+    );
+    for (const done of [false, true]) {
+      const map = new T.CanvasTexture(placard(stage.id, done));
+      map.colorSpace = T.SRGBColorSpace;
+      preview = mesh(
+        new T.PlaneGeometry(7, 4.2),
+        new T.MeshBasicMaterial({ map }),
+        0,
+        0,
+        done ? 0.44 : 0.42,
+        sign,
+      );
+      preview.castShadow = false;
+    }
+  } else {
+    box(0, 0, 0.38, 7, 4.28, 0.08, 0x00975b);
+    box(-0.75, 0, 0.445, 3.28, 3.85, 0.03, white);
+    box(2, 0, 0.46, 2.28, 0.36, 0.06);
+    for (const s of [-1, 1])
+      box(2.69, 0.45 * s, 0.46, 1.52, 0.38, 0.06).rotation.z =
+        (-s * Math.PI) / 4;
+    batch();
+  }
+  return {
+    machines,
+    preview,
+    stage,
+    occluders,
+    posts,
+    fans,
+    loops,
+    reflector,
+    sign,
+  };
 }
 const skin = mat(0x009f56);
 skin.roughness = 0.31;
 const flat = new T.MeshBasicMaterial({ color: 0x00884e, fog: false });
-// Pull the upper cap inward and distribute the spring displacement toward
-// the lower half. Blend back to round joints for the flat result stamp.
-function chestMesh(side) {
-  const geo = ball.clone();
-  const pos = geo.attributes.position;
-  const cap = pos.clone(),
-    follow = pos.clone();
-  for (let i = 0; i < pos.count; i++) {
-    const y = pos.getY(i);
-    const upper = T.MathUtils.smoothstep(y, -0.5, 1);
-    cap.setXYZ(
-      i,
-      pos.getX(i) * (1 - 0.13 * upper) - side * 0.31 * upper,
-      y * (1 + 0.1 * upper),
-      pos.getZ(i) * (1 - 0.19 * upper) - 0.46 * upper,
-    );
-    follow.setXYZ(i, pos.getX(i), y + 0.32 * (0.4 - upper), pos.getZ(i));
-  }
-  geo.morphAttributes.position = [cap, follow];
-  return mesh(geo, skin);
-}
-const points = [
-  ...pose.map(() => mesh(ball, skin)),
-  chestMesh(-1),
-  chestMesh(1),
-];
-const torsoBasis = new T.Matrix4(),
-  pullRotation = new T.Quaternion();
+const points = pose.map(() => mesh(ball, skin));
 const limbs = edges.map(() => mesh(cylinder, skin));
 const trail = Array.from({ length: 23 }, (_, i) =>
   mesh(ball, new T.MeshBasicMaterial({ color: i % 2 ? 0xffffff : 0x00cc78 })),
@@ -443,11 +474,18 @@ const streak = path.map((_, i) => {
 });
 let pathTime = 0;
 const joints = points.map(() => new V());
-const standard = new V();
+const standard = new V(),
+  standardAngle = new V();
 export function render(game, aim, elapsed, win, delta, intro = 3) {
   if (scenery?.stage !== game.stage) {
     scenery = buildCity(game.stage);
+  }
+  if (subject !== game) {
+    subject = game;
     camera.position.setScalar(0);
+    look.copy(game.p);
+    camera.fov = 48;
+    path.forEach((v) => v.copy(game.p));
     focus.copy(game.p);
     for (const f of fx) {
       f.life = 0;
@@ -456,7 +494,23 @@ export function render(game, aim, elapsed, win, delta, intro = 3) {
   }
   const { occluders, posts, fans, loops, reflector, sign } = scenery;
   const { goal, bumper, blocks } = game.stage;
-  const tour = intro < 2.8;
+  const tour = intro < 2.8,
+    challenge = !!game.stage.id;
+  for (const animate of scenery.machines) animate(game, tour, aim);
+  const lock = game.stage.id === 10 ? 2.66 : 2.12;
+  if (challenge) {
+    scenery.preview.visible = (win > 0.63 && win < 0.92) || win >= lock;
+    scenery.preview.material.color.setScalar(
+      win >= lock ? 1 + 2 * Math.max(0, 1 - (win - lock) * 5) : 1,
+    );
+    flat.color.set(game.stage.color);
+    sun.target.position.z = game.p.z;
+    sun.position.z = sun.target.position.z + 30;
+  } else {
+    flat.color.set(0x00884e);
+    sun.target.position.z = -26;
+    sun.position.z = 4;
+  }
   const { p, nodes } = game;
   pathTime += delta;
   const flying = !aim && !win && game.v.length() > 12;
@@ -473,55 +527,58 @@ export function render(game, aim, elapsed, win, delta, intro = 3) {
     m.position.copy(path[i]);
     m.scale.setScalar(0.21 * (1 - i / path.length));
   });
-  const finish = Math.min(1, win * 1.6);
+  const finish = challenge
+    ? T.MathUtils.smoothstep(win, 0.87, lock)
+    : Math.min(1, win * 1.6);
+  const frameFit = challenge ? T.MathUtils.smoothstep(win, 0, 0.83) : finish;
+  const inMachine =
+    challenge &&
+    !win &&
+    game.stage.machines.some((m) => Math.abs(m.z - p.z) < 5.5);
+  skin.depthTest = !inMachine;
   for (const m of [...points, ...limbs]) {
+    m.renderOrder = inMachine ? 2 : 0;
+    m.visible = !challenge || finish < 1;
     m.material = finish === 1 ? flat : skin;
     m.castShadow = finish !== 1;
   }
   const stampScale = 1 + finish * ((game.result?.scale ?? 1) - 1);
   for (let i = 0; i < points.length; i++) {
-    const chest = i >= nodes.length;
-    points[i].visible = !chest || game.radius > 0;
-    if (!points[i].visible) continue;
-    const source = chest
-      ? game.bust[i - nodes.length].p
-      : aim
-        ? nodes[i].p
-        : game.joints[i];
-    const pos = joints[i].copy(source);
-    if (aim && !chest) tension(pos, i, aim);
+    const pos = joints[i].copy(aim ? nodes[i].p : game.joints[i]);
+    if (aim) tension(pos, i, aim);
     if (win) {
       const mark = game.result.points[i];
+      const k = challenge
+        ? T.MathUtils.smoothstep(win, 0.82 + 0.022 * i, lock)
+        : finish;
+      if (challenge) {
+        pos
+          .sub(p)
+          .applyAxisAngle(up, game.twist * 0.065 * Math.min(1, win))
+          .add(p);
+        pos.z += Math.max(0, 2 - (pos.z - sign.position.z)) * (1 - k);
+        pos.y += Math.sin(Math.PI * k) * (0.33 + 0.26 * Math.sin(i * 2));
+      }
       pos.lerp(
-        temp.set(mark.x - 0.75, mark.y, 0.95).add(sign.position),
-        finish,
+        temp
+          .set(
+            mark.x - (challenge && game.stage.id !== 10 ? 0 : 0.75),
+            mark.y,
+            challenge ? 0.47 : 0.95,
+          )
+          .add(sign.position),
+        k,
       );
     }
-
-    points[i].scale.setScalar(
-      (chest ? game.radius : jointRadius(i)) * stampScale,
-    );
-  }
-  if (aim && game.radius)
-    game.chest.project(joints, nodes.length, pullRotation);
-  if (game.radius) {
-    const { right, up, front } = game.chest;
-    torsoBasis.makeBasis(right, up, front);
-    game.bust.forEach((b, i) => {
-      const m = points[nodes.length + i];
-      m.quaternion.setFromRotationMatrix(torsoBasis);
-      if (aim) m.quaternion.premultiply(pullRotation);
-      const shape = (1 - finish) * Math.min(1, game.radius / 0.22);
-      m.morphTargetInfluences[0] = shape;
-      m.morphTargetInfluences[1] = (shape * b.lag.y) / game.radius;
-    });
+    points[i].scale.setScalar(jointRadius(i) * stampScale);
+    if (challenge) points[i].scale.z *= 1 - 0.94 * finish;
   }
   points.forEach((m, i) => m.position.copy(joints[i]));
   edges.forEach(([a, b], i) => {
     const m = limbs[i],
       d = temp.subVectors(joints[b], joints[a]),
       r = limbRadius(i) * stampScale;
-    m.scale.set(r, d.length(), r);
+    m.scale.set(r, d.length(), r * (challenge ? 1 - 0.94 * finish : 1));
     m.quaternion.setFromUnitVectors(up, d.normalize());
     m.position.lerpVectors(joints[a], joints[b], 0.5);
   });
@@ -536,7 +593,9 @@ export function render(game, aim, elapsed, win, delta, intro = 3) {
   trail.forEach((m, i) => {
     m.visible = !!aim && !landed;
     if (!m.visible) return;
-    const t = i * (aim.y > 17 ? 0.108 : 0.075);
+    const gate = game.stage.machines?.[0];
+    const end = gate && aim.z < 0 ? (gate.z - p.z) / aim.z : Infinity;
+    const t = Math.min((end * i) / 22, i * (aim.y > 17 ? 0.108 : 0.075));
     m.position.copy(p).addScaledVector(aim, t);
     m.position.y -= (gravity * t * t) / 2;
     if (bumper && m.position.distanceTo(reflector.position) < bumper.r + 1.1) {
@@ -547,6 +606,17 @@ export function render(game, aim, elapsed, win, delta, intro = 3) {
       endTime = t;
       return;
     }
+    if (gate && i === 22 && t === end) {
+      const dx = m.position.x - gate.x - offset(gate, game.time + t);
+      const dy = m.position.y - gate.y;
+      m.material.color.set(Math.hypot(dx, dy) < gate.r ? 0x00ff92 : 0xff5618);
+      m.material.depthTest = false;
+      m.renderOrder = 5;
+      m.scale.setScalar(0.46);
+      return;
+    }
+    m.material.depthTest = true;
+    m.renderOrder = 0;
     const ground = surface(m.position, blocks);
     endTime = t;
     if (m.position.y <= ground + 1.09 && t > 0.12) {
@@ -582,7 +652,22 @@ export function render(game, aim, elapsed, win, delta, intro = 3) {
   // Lead the elastic body at high speeds so it stays on screen during ricochets.
   focus.lerp(p, 1 - Math.exp(-delta * (game.v.lengthSq() > 450 ? 24 : 12)));
   const portrait = camera.aspect < 0.85;
-  const distance = (portrait ? 13 : 10) + Math.min(10, game.v.length() * 0.24);
+  const pace = game.v.length();
+  const wide =
+    aim || win || tour || reduced.matches
+      ? 0
+      : Math.min(
+          15,
+          Math.max(0, pace - 18) * 0.36 + Math.min(4, (game.chain || 0) * 0.42),
+        );
+  camera.fov += (48 + wide - camera.fov) * (1 - Math.exp(-delta * 7));
+  camera.updateProjectionMatrix();
+  const distance =
+    (portrait ? 13 : 10) +
+    Math.min(16, pace * 0.26) +
+    Math.min(5, p.y * 0.13) +
+    (game.pin ? 3 : 0) +
+    (challenge ? 4 : 0);
   const zoom = banking
     ? 46
     : aim
@@ -594,14 +679,15 @@ export function render(game, aim, elapsed, win, delta, intro = 3) {
         )
       : 0;
   // Retain contrast when pulling the camera far above the roofs.
-  scene.fog.density = 0.0185 / (1 + zoom * 0.026);
+  scene.fog.density =
+    (challenge ? (tour ? 0.006 : 0.013) : 0.0185) / (1 + zoom * 0.026);
   const target = temp.copy(focus);
-  if (!aim && !win) target.addScaledVector(game.v, 0.085);
-  target.y = focus.y * 0.88 + 0.4;
+  if (!aim && !win) target.addScaledVector(game.v, 0.105);
+  target.y = focus.y * 0.91 + 0.4 + Math.min(0, game.v.y) * 0.058;
   const blend = camera.position.lengthSq()
     ? 1 - Math.exp(-delta * (game.v.lengthSq() > 450 && !aim ? 17 : 9))
     : 1;
-  if (aim) {
+  if (aim && !challenge) {
     const over = Math.max(0, (aim.y - 16) / 10.2);
     const limit = (distance + zoom) * camera.aspect * (banking ? 0.4 : 0.23);
     target.x += T.MathUtils.clamp(
@@ -624,29 +710,55 @@ export function render(game, aim, elapsed, win, delta, intro = 3) {
   target.y += game.shots === 0 && !aim ? 1.06 : 0.5;
   look.lerp(target, blend);
   target.copy(look);
+  if (document.body.classList.contains("opening")) {
+    camera.position.set(0, 9, 17);
+    target.set(0, 2.35, 2);
+  }
+  if (challenge && !game.shots) {
+    const m = game.stage.machines[0];
+    target.set(m.x * 0.32, 3.65 + m.y * 0.24, -4);
+    camera.position.set(
+      target.x * 0.45,
+      aim ? 14 : 10,
+      Math.max(17, (Math.abs(m.x) * 0.46 + 9.8) / camera.aspect) +
+        (aim ? 4 : 0),
+    );
+  }
   if (win) {
     camera.position.lerp(
       sign.position
         .clone()
         .add(new V(0, 0, Math.max(14, 10.2 / camera.aspect))),
-      finish,
+      frameFit,
     );
-    target.lerp(sign.position, finish);
-    target.y -= (portrait ? 1.15 : 1.0) * finish;
+    target.lerp(sign.position, frameFit);
+    target.y -= (portrait ? 1.35 : 1.6) * finish;
     if (innerHeight < 530 && camera.aspect > 1.25) target.x += 3.1 * finish;
   }
   if (tour) {
     standard.copy(camera.position);
-    const t = T.MathUtils.smoothstep(intro, 1.15, 2.8);
+    const t = T.MathUtils.smoothstep(intro, challenge ? 0.86 : 1.15, 2.8);
     camera.position.lerp(
       sign.position
         .clone()
         .add(new V(0, 1, Math.max(12, 10.4 / camera.aspect))),
       1 - t,
     );
-    camera.position.y += Math.sin(t * Math.PI) * 16;
+    const arc = Math.sin(t * Math.PI);
+    camera.position.y +=
+      arc * (challenge ? Math.max(32, Math.abs(goal[2]) * 0.48) : 16);
+    if (challenge) camera.position.z += arc * 20;
     target.lerp(sign.position, 1 - t);
   }
+  standardAngle.copy(camera.position);
+  if (game.replay && !win)
+    camera.position
+      .sub(target)
+      .applyAxisAngle(up, 0.49)
+      .multiplyScalar(1.14)
+      .add(target);
+  if (!win && !tour && !aim && !reduced.matches && game.impact > 0)
+    camera.position.y += game.impact * 1.35 * Math.sin(game.time * 119);
   camera.lookAt(target);
   for (const { part, b } of occluders) {
     const dz = b.z - b.d / 2 - p.z;
@@ -674,5 +786,5 @@ export function render(game, aim, elapsed, win, delta, intro = 3) {
   sign.visible =
     p.z > goal[2] - 1 || !!win || Math.abs(p.x - goal[0]) > 4.5 || !!aim;
   renderer.render(scene, camera);
-  if (tour) camera.position.copy(standard);
+  camera.position.copy(tour ? standard : standardAngle);
 }

@@ -175,7 +175,38 @@ export function generate(id) {
         r: 4.4,
       }
     : null;
-  return { blocks, hooks, rotors, rings, goal, bumper };
+  const district = id % 5;
+  if (district === 1)
+    for (const b of blocks.filter(
+      (b) =>
+        Number(b.type) &&
+        Math.abs(b.x) >= 18 &&
+        Math.sign(b.x) !== Math.sign(goal[0]),
+    )) {
+      const ring = rings.find(([x, , z]) => x === b.x && z === b.z);
+      b.top += 10;
+      if (ring) ring[1] += 10;
+    }
+  for (const side of [-1, 1])
+    for (let j = 0; j < 6; j++) {
+      const x = side * (j % 2 ? 29 : 19),
+        z = 6 - j * 11;
+      const y = Math.max(
+        ...blocks
+          .filter(
+            (b) =>
+              Math.abs(b.x - x) <= b.w / 2 + 1 &&
+              Math.abs(b.z - z) <= b.d / 2 + 1,
+          )
+          .map((b) => b.top),
+      );
+      if (Math.hypot(x - goal[0], z - goal[2]) < 10) continue;
+      if (district === 2) box(x, z, y + 0.45, 5, 5, "pad");
+      if (district === 3) rotors.push([x, y + 1.65, z]);
+      if (district === 4)
+        for (let k = 1; k <= 3; k++) hooks.push([x, y + 4 * k, z]);
+    }
+  return { blocks, hooks, rotors, rings, goal, bumper, district };
 }
 export const world = generate(0);
 export function nextStage(current) {
