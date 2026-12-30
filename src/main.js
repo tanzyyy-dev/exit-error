@@ -1,3 +1,5 @@
+import { Idle } from "./idle.js";
+import { titles, loadStats, updateStats } from "./honors.js";
 import { orchestra } from "./audio.js";
 import { judge, printCard } from "./result.js";
 import { Game, dt, shot } from "./physics.js";
@@ -6,7 +8,69 @@ import { generate, stageFromHash, nextStage } from "./world.js";
 const $ = (s) => document.querySelector(s),
   canvas = $("canvas"),
   dialog = $("#guide"),
-  stages = $("#stages");
+  stages = $("#stages"),
+  collection = $("#collection");
+const statsKey = "exit-error-honors-v1";
+let saved;
+try {
+  saved = localStorage.getItem(statsKey);
+} catch {}
+const stats = loadStats(saved);
+const idle = new Idle();
+const motion = matchMedia("(prefers-reduced-motion: reduce)");
+let unlockTime = 0;
+function track(event) {
+  const earned = updateStats(stats, event);
+  try {
+    localStorage.setItem(statsKey, JSON.stringify(stats));
+  } catch {}
+  if (!earned.length) return;
+  const message = $("#unlock");
+  message.textContent = "★ 称号獲得　" + earned.map((t) => t[2]).join("・");
+  message.hidden = false;
+  unlockTime = 3;
+  message.animate(
+    [
+      { opacity: 0, scale: "0.86" },
+      { opacity: 1, scale: "1" },
+    ],
+    { duration: 220 },
+  );
+  if (sound) audio?.effect("award", chain);
+}
+$("#honors").onclick = () => {
+  cancel();
+  const list = $("#badges");
+  list.replaceChildren();
+  let count = 0;
+  for (const [key, target, title, description] of titles) {
+    const row = document.createElement("div"),
+      label = document.createElement("b"),
+      detail = document.createElement("span");
+    const done = stats[key] >= target;
+    if (done) count++;
+    row.classList.toggle("earned", done);
+    label.textContent = (done ? "★ " : "☆ ") + title;
+    detail.textContent =
+      description + (done ? "" : "　" + stats[key] + "/" + target);
+    row.append(label, detail);
+    list.append(row);
+  }
+  $("#total").textContent = count + " / " + titles.length;
+  $("#records").textContent =
+    "最高 " +
+    stats.combo +
+    " COMBO　・　帰還 " +
+    stats.wins +
+    " 回\nホールインワン " +
+    stats.aces +
+    " 回　・　現在 " +
+    stats.run +
+    " 連続　最高 " +
+    stats.bestRun;
+  collection.showModal();
+};
+$("#resume").onclick = () => collection.close();
 let sound = true,
   ctx,
   audio,
@@ -46,7 +110,12 @@ function enable() {
       if (sound && !document.hidden && ctx.state === "running")
         audio.tick(
           game,
-          !drag && !game.won && !game.rest && !dialog.open && !stages.open,
+          !drag &&
+            !game.won &&
+            !game.rest &&
+            !dialog.open &&
+            !stages.open &&
+            !collection.open,
         );
     }, 60);
   }
@@ -85,14 +154,23 @@ function record() {
     "自己ベスト　" + best + " 投　・　リング " + most + " / " + rings.length
   );
 }
-function event(kind) {
-  if (kind === "shot") chain = 0;
-  if (["snap", "bounce", "ring", "boost", "deflect"].includes(kind))
+function event(kind, strength) {
+  if (kind === "rescue") chain = 0;
+  if (kind === "shot" && game.shots === 2 && stats.run) track({ miss: true });
+  if (["snap", "bounce", "ring", "boost", "deflect"].includes(kind)) {
     maxChain = Math.max(maxChain, ++chain);
+    track({ combo: chain, ring: kind === "ring" });
+  }
 
-  if (sound) audio?.effect(kind, chain);
+  if (sound) audio?.effect(kind, chain, strength);
   if (kind === "win") {
     game.result = judge(game);
+    track({
+      win: true,
+      ace: game.shots === 1,
+      art: game.result.art,
+      full: game.found.size === game.stage.rings.length,
+    });
     $("#toast").textContent = "";
     const result = game.result;
     $("#beauty").textContent = result.beauty;
@@ -184,6 +262,8 @@ $("#reset").onclick = () => {
     cancel();
     skip();
     game.reset();
+    chain = 0;
+    idle.reset();
   }
 };
 const panel = $("#export"),
@@ -260,6 +340,9 @@ $("#original").onclick = () => switchStage(0);
 $("#retry").onclick = $("#again").onclick = () => restart(game.stage);
 function restart(stage) {
   cancel();
+  if (!game.won && game.shots && stats.run) track({ miss: true });
+  idle.reset();
+  $("#unlock").hidden = true;
   stages.close();
   clearCard();
   $("#show").hidden = true;
@@ -292,7 +375,8 @@ function frame(ms) {
   const { rings, goal } = game.stage;
   const d = last ? Math.min(0.067, (ms - last) / 1000) : 0.016;
   last = ms;
-  if (!stages.open && !dialog.open && !panel.open) {
+  if (!stages.open && !dialog.open && !panel.open && !collection.open) {
+    if (unlockTime > 0 && (unlockTime -= d) <= 0) $("#unlock").hidden = true;
     elapsed += d;
     intro += d;
     const touring = intro < introDuration;
@@ -311,6 +395,11 @@ function frame(ms) {
         acc -= dt;
       }
     }
+    if (game.rest && !game.won) chain = 0;
+    $("#combo").hidden = chain < 2 || game.won;
+    if (chain >= 2) write("#combo", chain + " COMBO");
+    idle.tick(game, d, !motion.matches && !touring && !drag && !game.won);
+
     if (game.won) {
       const ace = game.shots === 1;
       if (ace)
@@ -329,7 +418,10 @@ function frame(ms) {
           (ace ? "1 SHOT" : game.shots + " SHOTS") +
           "　 /　" +
           game.found.size +
-          " RINGS";
+          " RINGS　·　" +
+          maxChain +
+          " COMBO" +
+          (ace && stats.run > 1 ? "　" + stats.run + "連続" : "");
         $("section small").textContent = record();
         $("section h2").textContent = ace
           ? "一投帰還！"
@@ -377,6 +469,7 @@ function frame(ms) {
       win,
       d,
       touring ? (introDuration < 2 ? 0 : intro) : 3,
+      idle,
     );
   }
   requestAnimationFrame(frame);

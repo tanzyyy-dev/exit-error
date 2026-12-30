@@ -417,7 +417,7 @@ const streak = path.map((_, i) => {
 let pathTime = 0;
 const joints = points.map(() => new V());
 const standard = new V();
-export function render(game, aim, elapsed, win, delta, intro = 3) {
+export function render(game, aim, elapsed, win, delta, intro = 3, idle) {
   if (scenery?.stage !== game.stage) {
     scenery = buildCity(game.stage);
     camera.position.setScalar(0);
@@ -465,11 +465,13 @@ export function render(game, aim, elapsed, win, delta, intro = 3) {
         finish,
       );
     }
-    points[i].position.copy(pos);
+
     points[i].scale.setScalar(
       (chest ? game.radius : jointRadius(i)) * stampScale,
     );
   }
+  idle.apply(joints, game);
+  points.forEach((m, i) => m.position.copy(joints[i]));
   edges.forEach(([a, b], i) => {
     const m = limbs[i],
       d = temp.subVectors(joints[b], joints[a]),

@@ -25,7 +25,28 @@ export function orchestra(ctx) {
     music = ctx.createGain();
   master.gain.value = 0.68;
   master.connect(ctx.destination);
-  music.connect(master);
+  // Leave headroom for the spring transients. A single short stereo echo
+  // gives the band a room without putting the wind and impacts in it.
+  const duck = ctx.createGain(),
+    echo = ctx.createDelay(),
+    wet = ctx.createGain();
+  echo.delayTime.value = (60 / 132) * 0.75;
+  wet.gain.value = 0.135;
+  music.connect(duck).connect(master);
+  const roomPan = ctx.createStereoPanner();
+  roomPan.pan.value = 0.38;
+  music.connect(echo).connect(wet).connect(roomPan).connect(duck);
+  function voice(harmonics) {
+    return ctx.createPeriodicWave(
+      new Float32Array(harmonics.length),
+      Float32Array.from(harmonics),
+    );
+  }
+  const instruments = {
+    reed: voice([0, 1, 0.4, 0.52, 0.17, 0.11, 0.09, 0.055]),
+    keys: voice([0, 1, 0.14, 0.29, 0.06, 0.03, 0.018]),
+    pluck: voice([0, 1, 0.45, 0.19, 0.13, 0.07, 0.04]),
+  };
   const noise = ctx.createBuffer(
     1,
     Math.ceil(ctx.sampleRate * 0.16),
@@ -33,6 +54,40 @@ export function orchestra(ctx) {
   );
   const data = noise.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  // Smooth, continuous air layers. No new nodes are created on a speed change.
+  const wind = ctx.createBufferSource(),
+    rush = ctx.createBiquadFilter(),
+    air = ctx.createGain(),
+    whistle = ctx.createOscillator(),
+    whistleGain = ctx.createGain(),
+    pan = ctx.createStereoPanner();
+  wind.buffer = noise;
+  wind.loop = true;
+  rush.type = "bandpass";
+  rush.Q.value = 1.35;
+  air.gain.value = whistleGain.gain.value = 0;
+  wind.connect(rush).connect(air).connect(pan);
+  whistle.connect(whistleGain).connect(pan);
+  pan.connect(master);
+  wind.start();
+  whistle.start();
+  function flight(game, flying, now) {
+    const v = game.v;
+    const speed = flying ? v.length() : 0;
+    const fast = Math.max(0, Math.min(1, (speed - 16) / 22));
+    const breeze = Math.max(0, Math.min(1, (speed - 6) / 26));
+    air.gain.setTargetAtTime(0.17 * breeze, now, 0.06);
+    rush.frequency.setTargetAtTime(510 + 2200 * breeze, now, 0.07);
+    pan.pan.setTargetAtTime(Math.tanh((v.x || 0) / 28) * 0.6, now, 0.075);
+    const flutter = 1 + 0.015 * Math.sin(now * (24 + Math.abs(game.spin)));
+    whistle.frequency.setTargetAtTime(
+      (650 + 1080 * fast + Math.max(-130, Math.min(130, v.y * 5))) * flutter,
+      now,
+      0.065,
+    );
+    whistleGain.gain.setTargetAtTime(0.048 * fast * fast, now, 0.045);
+    duck.gain.setTargetAtTime(1 - 0.27 * fast, now, 0.15);
+  }
   function sound(
     notes,
     time,
@@ -43,7 +98,16 @@ export function orchestra(ctx) {
   ) {
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0.0001, time);
-    gain.gain.linearRampToValueAtTime(volume, time + 0.006);
+    gain.gain.linearRampToValueAtTime(
+      volume,
+      time + (type === "reed" ? 0.024 : 0.006),
+    );
+    if (instruments[type]) {
+      gain.gain.exponentialRampToValueAtTime(
+        volume * (type === "pluck" ? 0.22 : 0.47),
+        time + duration * 0.48,
+      );
+    }
     gain.gain.exponentialRampToValueAtTime(0.0001, time + duration);
     const hiss = type === "noise";
     const o = hiss ? ctx.createBufferSource() : ctx.createOscillator();
@@ -54,7 +118,8 @@ export function orchestra(ctx) {
       f.frequency.value = 3400;
       o.connect(f).connect(gain);
     } else {
-      o.type = type;
+      if (instruments[type]) o.setPeriodicWave(instruments[type]);
+      else o.type = type;
       o.frequency.setValueAtTime(notes[0], time);
       for (let j = 1; j < notes.length; j++)
         o.frequency.exponentialRampToValueAtTime(
@@ -68,8 +133,7 @@ export function orchestra(ctx) {
     o.stop(time + duration + 0.01);
   }
   let index = 0,
-    next = 0,
-    lastAir = 0;
+    next = 0;
   function step(i, t) {
     const bar = Math.floor(i / 8) % 8,
       part = Math.floor(i / 64) % 4;
@@ -78,21 +142,84 @@ export function orchestra(ctx) {
     const note = [0, ...tones];
     const play = (n, len, vol, type = "triangle") =>
       sound([semitone(n)], t, len, vol, type, music);
+    const fill = bar % 4 === 3 && beat >= 5;
+    // Walking bass, brushed backbeat and syncopated electric piano.
     if (beat % 2 === 0) {
-      const walk = [0, 7, 12, tones[0]];
-      play(root + walk[beat / 2], 0.54, 0.155);
-      sound([137, 53, 41], t, 0.18, 0.11, "sine", music);
+      const walk =
+        part === 2 ? [0, 12, 7, tones[2]] : [0, 7, tones[2], tones[0]];
+      play(root + walk[beat / 2], 0.48, 0.152, "pluck");
+      if (beat === 0 || beat === 4)
+        sound([155, 63, 44], t, 0.25, 0.235, "sine", music);
+      else {
+        sound([210, 145], t, 0.13, 0.098, "sine", music);
+        sound([], t, 0.15, 0.14, "noise", music);
+      }
     } else {
-      sound([], t, 0.075, 0.054, "noise", music);
+      sound([], t, beat === 7 ? 0.15 : 0.067, 0.087, "noise", music);
       if (beat === 1 || beat === 5 || (part === 3 && beat === 7))
-        for (const n of tones) play(root + n + 12, 0.32, 0.052);
+        for (const n of tones)
+          play(root + n + 12, beat === 5 ? 0.48 : 0.29, 0.056, "keys");
     }
-    if (beat === 2 || beat === 6) sound([], t, 0.15, 0.078, "noise", music);
+    if (fill) {
+      sound([275 - (beat - 5) * 53, 94], t, 0.18, 0.11, "triangle", music);
+      sound([], t + 0.09, 0.06, 0.072, "noise", music);
+    }
     const degree = motifs[(bar + 2 * part) % 8][beat];
     if (degree !== undefined && (part !== 2 || bar % 2)) {
       const key = root + note[degree] + (part === 1 ? 12 : 24);
-      play(key, 0.46, 0.104, part === 1 ? "triangle" : "sine");
-      play(key + 12, 0.19, 0.032, "sine");
+      const freq = semitone(key);
+      if (part === 1 || part === 3)
+        sound(
+          [freq * 0.965, freq, freq * 1.004, freq],
+          t,
+          0.32,
+          0.082,
+          "reed",
+          music,
+        );
+      else {
+        play(key, 0.51, 0.103, "keys");
+        sound([freq * 3.02], t, 0.135, 0.028, "sine", music);
+      }
+    }
+  }
+  // A fast pitch scoop, then a decaying spring. The second partial
+  // dies first, leaving a softer, lower ringing tail.
+  function boing(strength, chain, kind) {
+    const weight = Math.min(1, Math.max(0, strength / 40));
+    const base =
+      (kind === "snap" ? 320 : kind === "deflect" ? 163 : 217) *
+      (1 + 0.032 * Math.min(chain, 9));
+    const duration = 0.51 + 0.39 * weight;
+    const now = ctx.currentTime;
+    for (const partial of [1, 2.08]) {
+      const osc = ctx.createOscillator(),
+        env = ctx.createGain();
+      const pitch = new Float32Array(96);
+      for (let i = 0; i < pitch.length; i++) {
+        const x = i / (pitch.length - 1);
+        pitch[i] =
+          base *
+          partial *
+          (1 +
+            (0.6 + 0.33 * weight) *
+              Math.exp(-3.4 * x) *
+              Math.sin(x * 29 - 1.08));
+      }
+      osc.frequency.setValueCurveAtTime(pitch, now, duration);
+      env.gain.setValueAtTime(0.001, now);
+      env.gain.linearRampToValueAtTime(
+        (partial === 1 ? 0.24 : 0.092) * (0.7 + 0.3 * weight),
+        now + 0.008,
+      );
+      env.gain.exponentialRampToValueAtTime(
+        0.04,
+        now + duration * (partial === 1 ? 0.54 : 0.19),
+      );
+      env.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      osc.connect(env).connect(master);
+      osc.start(now);
+      osc.stop(now + duration);
     }
   }
   const glide = (curve, duration, vol = 0.22, delay = 0, type = "triangle") =>
@@ -112,22 +239,9 @@ export function orchestra(ctx) {
         step(index, next);
         next += ((index++ % 2 ? 0.42 : 0.58) * 60) / 132;
       }
-      if (flying && game.v.length() > 9 && now > lastAir) {
-        const pitch = Math.max(
-          100,
-          360 + game.v.y * 8 + Math.abs(game.spin) * 10,
-        );
-        glide(
-          [pitch, pitch * 1.4, pitch * 0.85, pitch * 1.18, pitch * 0.65],
-          0.26,
-          0.059,
-          0,
-          "sine",
-        );
-        lastAir = now + 0.37 - Math.min(0.15, Math.abs(game.spin) * 0.009);
-      }
+      flight(game, flying, now);
     },
-    effect(kind, chain) {
+    effect(kind, chain, strength = 20) {
       const s = 1 + Math.min(6, chain) * 0.075;
       if (kind === "shot") {
         glide([93, 125, 980, 560, 1660], 0.44, 0.23);
@@ -138,13 +252,14 @@ export function orchestra(ctx) {
         glide([], 0.1, 0.11, 0, "noise");
       }
       if (kind === "bounce" || kind === "deflect" || kind === "snap") {
-        glide(
-          [95, 760, 107, 603, 169, 447, 212, 340].map((n) => n * s),
-          0.66,
-          0.33,
+        boing(strength, chain, kind);
+        glide([123, 42], 0.19, 0.27, 0, "sine");
+        glide([], 0.076, 0.11, 0, "noise");
+      }
+      if (kind === "award") {
+        [0, 7, 12, 16].forEach((n, i) =>
+          glide([semitone(72 + n)], 0.48, 0.092, 0.12 + i * 0.065, "keys"),
         );
-        glide([84, 36], 0.26, 0.31, 0, "sine");
-        glide([1030, 640, 1340], 0.15, 0.12, 0.18, "sine");
       }
       if (kind === "hook") glide([390, 440, 367, 495, 452, 820], 0.47);
       if (kind === "boost") glide([210, 1920, 940, 2240], 0.46);

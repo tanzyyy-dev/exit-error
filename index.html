@@ -16,6 +16,13 @@
       <h1><i></i>EXIT <em>ERROR</em></h1>
       <button id="stage" aria-label="ステージ選択"></button>
       <nav>
+        <button id="honors" aria-label="称号と記録">
+          <svg viewBox="0 0 24 24">
+            <path
+              d="M6 3h12v5c0 9-12 9-12 0Z M6 5H2q0 7 5 7m11-7h4q0 7-5 7M12 15v5m-5 1h10"
+            />
+          </svg>
+        </button>
         <button id="audio" aria-label="音を切り替え">
           <svg viewBox="0 0 24 24">
             <path d="M3 9h4l5-5v16l-5-5H3Z" fill="currentColor" />
@@ -46,6 +53,14 @@
       ><span>引っぱって、はなす</span>
     </div>
     <div id="intro"><b>ここがゴール！</b><span>▼</span></div>
+    <div id="combo" hidden></div>
+    <div id="unlock" role="status" hidden></div>
+    <dialog id="collection" aria-label="称号と記録">
+      <h2>称号 <em id="total"></em></h2>
+      <p id="records"></p>
+      <div id="badges"></div>
+      <button id="resume">ゲームに戻る</button>
+    </dialog>
     <div id="toast"></div>
     <div id="show" hidden><span>★　EXIT ERROR　★</span>HOLE IN ONE</div>
     <dialog id="stages">

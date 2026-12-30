@@ -301,6 +301,20 @@ try {
       await page.locator("section").waitFor({ timeout: 13000 });
       assert.match(await page.locator("section").innerText(), /1 SHOT/);
       await snap(mobile ? "phone-relay" : "relay");
+      await page.locator("#honors").click();
+      assert.match(
+        await page.locator("#records").innerText(),
+        /ホールインワン 2 回/,
+      );
+      assert.ok((await page.locator("#badges .earned").count()) >= 2);
+      await snap(mobile ? "phone-titles" : "titles");
+      await page.locator("#resume").click();
+      await page.reload();
+      await page.locator("#honors").click();
+      assert.match(
+        await page.locator("#records").innerText(),
+        /ホールインワン 2 回/,
+      );
       assert.deepEqual(errors, []);
     } finally {
       await browser.close();
