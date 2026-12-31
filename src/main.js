@@ -76,6 +76,11 @@ $("#honors").onclick = () => {
     stats.run +
     " 連続　最高 " +
     stats.bestRun;
+  $("#resume").textContent = launch.open
+    ? "タイトルに戻る"
+    : game.won
+      ? "リザルトに戻る"
+      : "プレイに戻る";
   collection.showModal();
 };
 $("#resume").onclick = () => collection.close();
@@ -168,21 +173,51 @@ function listCourses() {
   cancel();
   const list = $("#list");
   list.replaceChildren();
-  routes.forEach(([name, jp, , stars, color], i) => {
+  // Closing a child of the title should never construct a new game.
+  const paused = !launch.open;
+  const back = $("#courses .close");
+  back.textContent = paused ? "プレイを続ける" : "タイトルに戻る";
+  back.classList.toggle("primary", paused);
+  back.autofocus = paused;
+  $("#courses .home").hidden = !paused;
+  $("#progress").textContent =
+    stats.cleared + " / " + routes.length + " クリア";
+  routes.forEach(([, jp, , stars], i) => {
     const b = document.createElement("button");
+    const current = paused && game.stage.id === i + 1;
+    const cleared = i < stats.cleared;
     b.disabled = i > stats.cleared;
-    b.style.borderLeftColor = "#" + color.toString(16).padStart(6, "0");
-    b.textContent =
-      (i < stats.cleared ? "✓ " : "") +
-      String(i + 1).padStart(2, "0") +
-      "　" +
-      jp +
-      "　" +
-      "★".repeat(stars);
-    b.onclick = () => begin(course(i + 1));
+    let state = "開始";
+    if (b.disabled) state = "未解放";
+    else if (current) {
+      state = "再挑戦";
+      b.className = "retry";
+    } else if (cleared) {
+      state = "クリア済";
+      b.className = "cleared";
+    } else if (!paused) b.className = "primary";
+    b.autofocus = !paused && i === Math.min(stats.cleared, routes.length - 1);
+    for (const value of [
+      String(i + 1).padStart(2, "0"),
+      jp,
+      "★".repeat(stars),
+      state,
+    ]) {
+      const span = document.createElement("span");
+      span.textContent = value;
+      b.append(span);
+    }
+    b.setAttribute(
+      "aria-label",
+      i + 1 + " " + jp + " 難易度" + stars + " " + state,
+    );
+    b.onclick = () => begin(course(i + 1), current);
     list.append(b);
   });
   courses.showModal();
+  list
+    .querySelector(paused ? ".retry" : "[autofocus]")
+    ?.scrollIntoView({ block: "nearest" });
 }
 function begin(stage, again = false) {
   document.querySelectorAll("dialog[open]").forEach((d) => d.close());
@@ -261,6 +296,7 @@ $("#challenge").onclick = listCourses;
 $("#awards").onclick = () => $("#honors").click();
 $("#gallery").onclick = () =>
   exhibit(stats.cleared, (p) => {
+    $("#dismiss").textContent = "美術館に戻る";
     prepareCard(p, p.seed);
     panel.showModal();
     track({ add: ["photos"] });
@@ -599,6 +635,7 @@ function prepareCard(result, id) {
   }, "image/png");
 }
 $("#save").onclick = () => {
+  $("#dismiss").textContent = "リザルトに戻る";
   panel.showModal();
   track({ add: ["photos"] });
 };
@@ -659,6 +696,7 @@ function restart(stage) {
   document.body.classList.toggle("challenge", !!id);
   $("#reset").hidden = !!id;
   $("#bestClip").hidden = true;
+  $("#again").textContent = id ? "この面に再挑戦" : "同じ街で再挑戦";
   $("#next").hidden = !id;
   $("#next").textContent = id === 10 ? "エンディング" : "次の看板へ →";
   $("#intro b").textContent = id

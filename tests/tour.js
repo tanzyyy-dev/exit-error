@@ -43,6 +43,14 @@ try {
   await snap("title");
   await click("#challenge");
   await snap("menu");
+  assert.equal(await page.locator("#courses > button:visible").count(), 1);
+  assert.equal(
+    await page.locator("#courses .close").textContent(),
+    "タイトルに戻る",
+  );
+  await click("#courses .close");
+  assert.ok(await page.locator("#launch").isVisible());
+  await click("#challenge");
   await click("#list button");
   const drag = async (x, y) => {
     await page.mouse.move(200, 345);
@@ -103,6 +111,18 @@ try {
     await drag(0.72, 0.26);
     await page.mouse.up();
     await advance(55);
+    if (i === 0) {
+      await click("#stage");
+      await snap("paused");
+      assert.ok(await page.locator("#courses .home").isVisible());
+      assert.equal(
+        await page.locator("#courses .close").textContent(),
+        "プレイを続ける",
+      );
+      await click("#courses .close");
+      await advance(2);
+      assert.equal(await page.locator("#shots").textContent(), "♥♥");
+    }
   }
   assert.ok(await page.locator("#lost").isVisible());
   await click("#continue");
@@ -116,6 +136,8 @@ try {
   await page.mouse.up();
   await advance(130);
   assert.ok(await page.locator("section").isVisible());
+  await snap("free-result");
+  assert.equal(await page.locator("section .primary:visible").count(), 1);
   await click("#bestClip");
   await advance(40);
   await snap("highlight");
@@ -134,6 +156,7 @@ try {
     if (img.naturalWidth !== 1080) throw Error("font/card");
   });
   assert.equal(await page.locator("#wall canvas:not(.locked)").count(), 10);
+  assert.equal(await page.locator("#dismiss").textContent(), "美術館に戻る");
   await click("#dismiss");
   await click("#museum .close");
   await click("#start");

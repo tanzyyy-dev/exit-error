@@ -180,12 +180,68 @@ section {
 dialog::backdrop {
   background: #102c2970;
 }
+/* Green advances play, mint restarts, outlined controls operate on the
+   current view. Navigation stays separate from the play controls. */
 dialog button,
-section button {
+section button,
+#download {
   width: 100%;
+  background: white;
+  color: #173738;
+  border: 1px solid #c4d7d1;
+  box-shadow: none;
+  border-radius: 13px;
+  min-height: 42px;
+  font-size: 15px;
+}
+button.primary {
+  background: #008350;
   color: white;
-  background: #008650;
-  font-size: 16px;
+  border-color: transparent;
+}
+button.retry {
+  background: #e2f5ec;
+  color: #006342;
+  border-color: transparent;
+}
+button.home,
+button.close:not(.primary),
+button.return {
+  background: transparent;
+  color: #425c57;
+  border: 0;
+  font-size: 14px;
+  box-shadow: none;
+}
+button.home::before,
+button.return::before,
+button.close:not(.primary)::before {
+  content: "←";
+  margin-right: 7px;
+}
+button.home,
+button.return,
+button.close:not(.primary) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+button:disabled {
+  cursor: default;
+}
+button:focus-visible,
+#download:focus-visible {
+  outline: 3px solid #c08400;
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  :is(dialog, section) button:enabled:hover,
+  #download:hover {
+    filter: brightness(0.94);
+  }
+  button:is(.home, .return, .close:not(.primary)):hover {
+    background: #edf4f1;
+  }
 }
 section {
   bottom: 5%;
@@ -276,23 +332,18 @@ section small {
   font: bold 12px Arial;
   letter-spacing: 0.07em;
 }
-#stages button,
-.shuffle {
+#stages > button {
   margin-top: 7px;
 }
-#stages #back,
-#original,
-#again {
-  color: #008650;
-  background: #eef8f3;
+#stages .pair:has(#watch[hidden]) {
+  display: none;
 }
 section button {
-  height: 38px;
   font-size: 14px;
 }
 section {
   bottom: max(12px, env(safe-area-inset-bottom));
-  padding: 12px 18px;
+  padding: 14px 18px 6px;
 }
 section p,
 section small {
@@ -392,8 +443,7 @@ section small {
 }
 #music {
   margin: 8px 0;
-  background: #e9f8f0;
-  color: #008550;
+  color: #173738;
 }
 .marks,
 .pair {
@@ -413,23 +463,22 @@ section small {
   font-size: 26px;
   font-style: italic;
 }
+
 .pair {
-  margin-top: 6px;
+  margin-top: 8px;
 }
-#save,
-#again {
+.pair button {
   flex: 1;
-  font-size: 13px;
+  min-width: 0;
+  white-space: nowrap;
+  padding: 0 3px;
+  font-size: clamp(12px, 3.3vw, 14px);
 }
-#save {
-  display: grid;
-  place-items: center;
-  pointer-events: auto;
-  background: #122c29;
-  color: white;
-  border-radius: 24px;
-  height: 38px;
-  text-decoration: none;
+.tools-row button {
+  font-size: clamp(11px, 3.2vw, 13px);
+}
+section .home {
+  margin-top: 3px;
 }
 #comment {
   font-size: 14px;
@@ -441,18 +490,15 @@ section h2 {
   font-size: 21px;
   line-height: 1.2;
 }
-section .shuffle {
-  margin: 4px 0 0;
-}
 @media (max-height: 650px) {
   section {
     bottom: 8px;
     padding: 10px;
     width: 300px;
   }
-  section button,
-  #save {
-    height: 30px;
+  section button {
+    min-height: 34px;
+    height: 34px;
   }
   section small {
     display: none;
@@ -463,13 +509,12 @@ section .shuffle {
 }
 @media (max-height: 520px) and (orientation: landscape) {
   section {
-    width: 235px;
+    width: min(270px, 45vw);
     right: 8px;
     left: auto;
     transform: none;
   }
-  #again,
-  #save,
+  section .pair button,
   #comment {
     font-size: 11px;
   }
@@ -507,14 +552,7 @@ section .shuffle {
   margin-top: 6px;
 }
 #download {
-  background: #122c29;
-  color: white;
-  border-radius: 24px;
   text-decoration: none;
-}
-#dismiss {
-  background: #eef8f3;
-  color: #008650;
 }
 @media (orientation: landscape) and (max-height: 540px) {
   #export[open] {
@@ -770,10 +808,6 @@ dialog {
     0 5px #005c40,
     0 12px 20px #00382724;
 }
-#launch #start {
-  background: #142f30;
-  box-shadow: 0 5px #071e20;
-}
 #launch small {
   font: 700 11px/1.3 sans-serif;
   letter-spacing: 0.03em;
@@ -817,34 +851,106 @@ dialog {
 #lost h2 {
   font-size: 27px;
 }
+#courses {
+  background: #fff;
+  padding: 24px;
+  width: min(92vw, 448px);
+}
+#courses[open] {
+  display: flex;
+  flex-direction: column;
+  max-height: 90dvh;
+}
+.course-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+#progress {
+  font-size: 12px;
+  color: #365952;
+  font-variant-numeric: tabular-nums;
+}
+#courses p {
+  font-size: 14px;
+  line-height: 1.6;
+  color: #405c56;
+  margin: 12px 0 16px;
+}
 #list {
-  max-height: 47dvh;
   overflow: auto;
+  overscroll-behavior: contain;
   touch-action: pan-y;
+  display: grid;
+  gap: 6px;
+  flex: 0 1 auto;
+  padding: 4px;
+  margin: -4px -4px 12px;
 }
 #list button {
-  border-radius: 10px;
-  border-left: 7px solid;
-  background: #eaf4f0;
-  justify-content: start;
+  display: grid;
+  grid-template-columns: 26px 1fr 74px 56px;
+  gap: 6px;
+  align-items: center;
+  text-align: left;
   padding: 0 14px;
+  min-height: 44px;
   font-size: 14px;
-  color: #12382f;
+}
+#list span {
+  justify-self: start;
+}
+#list span:first-child {
+  font: bold 14px monospace;
+}
+#list span:nth-child(3) {
+  font-size: 12px;
+  letter-spacing: 0.06em;
+}
+#list span:last-child {
+  justify-self: end;
+  font-size: 12px;
 }
 #list button:disabled {
-  opacity: 0.38;
+  background: #f2f5f4;
+  color: #647570;
+  border-color: transparent;
 }
-#courses button,
+#list .cleared span:last-child {
+  color: #006342;
+}
+#courses > button {
+  flex: none;
+}
+#courses .home {
+  margin-top: 4px;
+}
 #lost button,
 #museum button,
 #ending button {
   margin: 6px 0;
 }
-.home,
-#sort,
-#replay,
-#watch {
-  background: #173738;
+@media (max-width: 390px), (max-height: 540px) {
+  #courses {
+    padding: 16px;
+  }
+  #courses p {
+    font-size: 12px;
+    margin: 6px 0 10px;
+  }
+  #courses h2 {
+    font-size: 22px;
+  }
+  #list button {
+    grid-template-columns: 20px 1fr 56px 44px;
+    padding: 0 8px;
+    gap: 3px;
+    font-size: 13px;
+  }
+  #list span:nth-child(3) {
+    font-size: 10px;
+  }
 }
 #level,
 #stop,
@@ -942,7 +1048,8 @@ article div {
 }
 #photos button {
   font-size: 12px;
-  height: 32px;
+  height: 36px;
+  min-height: 36px;
 }
 #ending {
   width: min(92vw, 600px);
@@ -1010,9 +1117,6 @@ body:has(#hint.aiming) #level {
 }
 #ending::backdrop {
   background: #dbf9f4ee;
-}
-#bestClip {
-  background: #147054;
 }
 #challenge:focus {
   outline: none;

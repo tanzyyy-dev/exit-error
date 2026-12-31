@@ -18,10 +18,10 @@
         <p>物理法則を無視して、非常口に帰れ。</p>
       </div>
       <div>
-        <button id="challenge" autofocus>
+        <button id="challenge" class="primary" autofocus>
           CHALLENGE MODE<small>一投で決めろ。非常口までの長い帰り道。</small>
         </button>
-        <button id="start">
+        <button id="start" class="primary">
           FREE MODE<small>跳ねろ。伸びろ。好きなだけ暴れろ。</small>
         </button>
         <div class="tools">
@@ -32,19 +32,22 @@
         <button id="startAudio" aria-label="サウンド"></button>
       </div>
     </dialog>
-    <dialog id="courses">
-      <h2>CHALLENGE</h2>
+    <dialog id="courses" aria-labelledby="courseTitle">
+      <div class="course-heading">
+        <h2 id="courseTitle">CHALLENGE</h2>
+        <span id="progress"></span>
+      </div>
       <p>
         各面 3 機。1 機につき一投だけ。<br />金の輪を狙って、仕掛けをつなごう。
       </p>
       <div id="list"></div>
-      <button class="home">タイトルへ</button
-      ><button class="close">戻る</button>
+      <button class="close">タイトルに戻る</button>
+      <button class="home" hidden>タイトルへ</button>
     </dialog>
     <dialog id="lost">
       <h2>OUT OF SIGNS</h2>
       <p></p>
-      <button id="continue">この面に再挑戦</button
+      <button id="continue" class="primary">この面に再挑戦</button
       ><button class="home">タイトルへ</button>
     </dialog>
     <dialog id="museum">
@@ -59,8 +62,8 @@
       <p>おかえりなさい。</p>
       <div id="roll"></div>
       <div id="lastSign"></div>
-      <button class="home">タイトルへ</button
-      ><button class="close">リザルトへ</button>
+      <button class="close">リザルトに戻る</button
+      ><button class="home">タイトルへ</button>
     </dialog>
     <button id="stop" hidden>REPLAY　×</button>
     <div id="level"></div>
@@ -121,7 +124,7 @@
       <h2>称号 <em id="total"></em></h2>
       <p id="records"></p>
       <div id="badges"></div>
-      <button id="resume">ゲームに戻る</button>
+      <button id="resume" class="return">閉じる</button>
     </dialog>
     <div id="toast"></div>
     <div id="show" hidden>
@@ -132,13 +135,15 @@
       <p>
         同じ街で一投帰還に挑戦する？<br />別の街では屋上や仕掛けの配置が変わります。
       </p>
-      <button id="retry">この街で最初から</button>
-      <button class="shuffle">別の街を生成　⤨</button>
-      <button id="original">最初の街に戻る</button>
-      <button class="home">タイトルへ</button
-      ><button id="highlight">ハイライト</button
-      ><button id="watch">直前のリプレイ</button
-      ><button id="back">続ける</button>
+      <button id="back" class="primary" autofocus>プレイを続ける</button>
+      <button class="shuffle">別の街を生成　→</button>
+      <button id="retry" class="retry">この街で最初から</button>
+      <button id="original" class="retry">最初の街に戻る</button>
+      <div class="pair">
+        <button id="highlight">珍プレー</button
+        ><button id="watch">直前のリプレイ</button>
+      </div>
+      <button class="home">タイトルへ</button>
     </dialog>
     <dialog id="guide">
       <h2>EXIT <em>ERROR</em></h2>
@@ -162,7 +167,8 @@
       <p id="rules">
         金の輪を狙って、飛びたい方向と逆に引こう。離したら操作はできません。緑の輪は到達時の予測位置です。「射程内」は最初の装置に届く目安。中心を狙い、タイミングも変えてみよう。周期バーの黄色い線は前回の発射時点です。
       </p>
-      <button id="music">BGM　ON</button><button id="close">閉じる</button>
+      <button id="music">BGM　ON</button
+      ><button id="close" class="return">閉じる</button>
     </dialog>
     <section hidden>
       <h2>帰還完了</h2>
@@ -172,17 +178,18 @@
       </div>
       <div id="comment"></div>
       <p></p>
-      <small></small><button class="shuffle">次の街へ　↗</button>
-      <button id="next">次の看板へ →</button>
-      <div class="pair">
-        <button id="bestClip">珍プレー</button
-        ><button id="replay">リプレイ ↻</button
-        ><button class="home">タイトルへ</button>
+      <small></small>
+      <div class="pair play-actions">
+        <button class="shuffle primary">次の街へ　→</button>
+        <button id="next" class="primary">次の看板へ →</button>
+        <button id="again" class="retry">同じ街で再挑戦</button>
       </div>
-      <div class="pair">
-        <button id="again">同じ街でもう一度</button
-        ><button id="save">画像を保存 ↓</button>
+      <div class="pair tools-row">
+        <button id="bestClip">珍プレー</button>
+        <button id="replay">リプレイ</button>
+        <button id="save">画像を保存</button>
       </div>
+      <button class="home">タイトルへ</button>
     </section>
     <dialog id="export" aria-label="リザルト画像を保存">
       <img alt="帰還ポーズと採点結果" width="1080" height="1260" />
@@ -190,7 +197,7 @@
         <p id="saveHint" role="status"></p>
         <button id="share" hidden>共有して保存</button>
         <a id="download" download>PNGをダウンロード ↓</a>
-        <button id="dismiss">リザルトに戻る</button>
+        <button id="dismiss" class="return">リザルトに戻る</button>
       </div>
     </dialog>
     <script type="module" src="./src/main.js"></script>
