@@ -6,8 +6,8 @@
   "category": "games",
   "title": "EXIT ERROR",
   "summary": {
-    "ja": "非常口から飛び出したピクトグラムを引っぱって、看板へ投げ戻そう。壁や回転棒で跳ね回り、一投で帰るか、リングを集めて寄り道するか。ゴールの瞬間のポーズに芸術点がつきます。",
-    "en": "Pull back and fling a runaway exit sign figure home. Bank off walls and spinning bars for a hole in one, or take the scenic route through the rings. Your landing pose earns artistic marks."
+    "ja": "非常口から逃げ出したピクトグラムを引っぱって、看板へ投げ戻そう。全10面を一投ずつ攻略するか、街を自由に跳ね回るか。フリーモードでは、看板に飛び込んだ瞬間の珍ポーズに芸術点がつきます。",
+    "en": "Pull back and fling a runaway pictogram into a sign. Take on ten one-shot challenges or bounce freely across the city in Free Mode, where your landing pose earns artistic marks."
   },
   "status": "active",
   "url": "https://tanzyyy-dev.github.io/exit-error/",
@@ -23,15 +23,7 @@
   ],
   "releasedAt": "2026-12-29",
   "release": {
-    "source": "manual",
-    "version": "0.1.0",
-    "updatedAt": "2026-12-29",
-    "notes": [
-      {
-        "ja": "3D物理アクション「EXIT ERROR」を公開しました。帰還ポーズの採点結果を画像で保存できます。",
-        "en": "Released EXIT ERROR, a 3D physics game. Save your landing pose and scores as an image."
-      }
-    ]
+    "source": "github"
   },
   "genre": { "ja": "3D物理アクション", "en": "3D physics action" },
   "devices": ["pc", "tablet", "smartphone"],
