@@ -17,32 +17,82 @@
         <h2 id="logo"><i></i>EXIT <em>ERROR</em></h2>
         <p>物理法則を無視して、非常口に帰れ。</p>
       </div>
-      <div>
-        <button id="challenge" class="primary" autofocus>
-          CHALLENGE MODE<small>一投で決めろ。非常口までの長い帰り道。</small>
-        </button>
-        <button id="start" class="primary">
-          FREE MODE<small>跳ねろ。伸びろ。好きなだけ暴れろ。</small>
-        </button>
-        <div class="tools">
-          <button id="awards">称号</button
-          ><button id="gallery">ピクトグラム美術館</button
-          ><button id="settings">設定</button>
+      <div class="launch-base">
+        <div class="directions">
+          <button id="challenge" autofocus>
+            <svg viewBox="0 0 32 32"><path d="M5 26V5h21l-5 6 5 6H5" /></svg
+            ><b>CHALLENGE</b><small>一投で決めろ。10の看板を巡れ。</small>
+          </button>
+          <button id="start">
+            <svg viewBox="0 0 32 32">
+              <path d="M16 16C-2-7-2 39 16 16S34 39 16 16Z" /></svg
+            ><b>FREE MODE</b><small>跳ねろ。伸びろ。好きなだけ。</small>
+          </button>
         </div>
-        <button id="startAudio" aria-label="サウンド"></button>
+        <div class="tools">
+          <button id="awards">
+            <svg viewBox="0 0 24 24">
+              <path
+                d="M6 3h12v5c0 9-12 9-12 0Z M6 5H2q0 7 5 7m11-7h4q0 7-5 7M12 15v5m-5 1h10"
+              /></svg
+            >称号
+          </button>
+          <button id="gallery">
+            <svg viewBox="0 0 24 24">
+              <path d="M2 8l10-6 10 6zM5 11v7m7-7v7m7-7v7M2 21h20" /></svg
+            >美術館
+          </button>
+          <button id="settings">
+            <svg viewBox="0 0 24 24">
+              <path d="M4 6h4m4 0h8M4 18h8m4 0h4" />
+              <circle cx="10" cy="6" r="2" />
+              <circle cx="14" cy="18" r="2" /></svg
+            >設定
+          </button>
+          <button id="startAudio" aria-label="サウンド"></button>
+        </div>
       </div>
     </dialog>
     <dialog id="courses" aria-labelledby="courseTitle">
-      <div class="course-heading">
+      <div class="map-top">
+        <button class="close">タイトルに戻る</button>
         <h2 id="courseTitle">CHALLENGE</h2>
         <span id="progress"></span>
       </div>
-      <p>
-        各面 3 機。1 機につき一投だけ。<br />金の輪を狙って、仕掛けをつなごう。
-      </p>
-      <div id="list"></div>
-      <button class="close">タイトルに戻る</button>
-      <button class="home" hidden>タイトルへ</button>
+      <div class="map-field">
+        <canvas id="town" aria-hidden="true"></canvas>
+        <div id="list" role="group" aria-label="看板を選択"></div>
+        <svg id="traveler" viewBox="0 0 46 46" aria-hidden="true">
+          <g
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="6"
+            stroke="currentColor"
+          >
+            <path
+              d="M6 33l9 4 8-12 5-12 8 7 6-5M23 25l10 4-2 12M28 13l-12 1-5 7"
+            />
+            <circle cx="33" cy="6" r="5" fill="currentColor" stroke="none" />
+          </g>
+        </svg>
+      </div>
+      <div class="destination" aria-live="polite">
+        <b id="stopNo"></b>
+        <div class="station">
+          <span id="stopEn"></span><strong id="stopName"></strong
+          ><span id="difficulty"></span>
+          <p id="clue"></p>
+        </div>
+        <button id="depart" class="go"></button>
+      </div>
+      <div class="map-note">
+        各面 3 機　／　1 機につき一投だけ。金の輪を狙え。<button
+          class="home"
+          hidden
+        >
+          タイトルへ
+        </button>
+      </div>
     </dialog>
     <dialog id="lost">
       <h2>OUT OF SIGNS</h2>
@@ -170,26 +220,47 @@
       <button id="music">BGM　ON</button
       ><button id="close" class="return">閉じる</button>
     </dialog>
-    <section hidden>
-      <h2>帰還完了</h2>
-      <div class="marks">
-        <span>綺麗さ <b id="beauty"></b> 点</span
-        ><span>芸術点 <b id="art"></b> 点</span>
-      </div>
-      <div id="comment"></div>
-      <p></p>
-      <small></small>
-      <div class="pair play-actions">
-        <button class="shuffle primary">次の街へ　→</button>
-        <button id="next" class="primary">次の看板へ →</button>
-        <button id="again" class="retry">同じ街で再挑戦</button>
-      </div>
-      <div class="pair tools-row">
-        <button id="bestClip">珍プレー</button>
-        <button id="replay">リプレイ</button>
-        <button id="save">画像を保存</button>
-      </div>
+    <section id="result" hidden aria-label="リザルト">
       <button class="home">タイトルへ</button>
+      <div class="finish-line">
+        <div class="verdict">
+          <h2>帰還完了</h2>
+          <div id="comment"></div>
+          <p></p>
+          <small></small>
+        </div>
+        <div class="marks">
+          <span>綺麗さ<b id="beauty"></b></span>
+          <span>芸術点<b id="art"></b></span>
+        </div>
+        <div class="film">
+          <button id="replay">
+            <svg viewBox="0 0 24 24">
+              <path d="M6 3v18l14-9Z" fill="currentColor" /></svg
+            >リプレイ
+          </button>
+          <button id="bestClip">
+            <svg viewBox="0 0 24 24">
+              <path d="m12 2 3 7 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1Z" /></svg
+            >珍プレー
+          </button>
+          <button id="save">
+            <svg viewBox="0 0 24 24">
+              <path d="M2 7h5l2-4h6l2 4h5v14H2Z" />
+              <circle cx="12" cy="13" r="4" /></svg
+            >画像保存
+          </button>
+        </div>
+        <div class="advance">
+          <button class="shuffle primary go">次の街へ</button>
+          <button id="next" class="primary go">次の看板へ</button>
+          <button id="again">
+            <svg viewBox="0 0 24 24">
+              <path d="M4 3v6h6M4 9a9 9 0 1 1 0 7" /></svg
+            ><span>同じ街で再挑戦</span>
+          </button>
+        </div>
+      </div>
     </section>
     <dialog id="export" aria-label="リザルト画像を保存">
       <img alt="帰還ポーズと採点結果" width="1080" height="1260" />

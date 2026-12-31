@@ -1,6 +1,7 @@
 import { Replay } from "./replay.js";
 import { collect, exhibit, wall } from "./museum.js";
-import { routes, course, offset } from "./course.js";
+import { showMap } from "./route-map.js";
+import { course, offset } from "./course.js";
 import { stamp, placard } from "./signs.js";
 import { Idle } from "./idle.js";
 import { titles, loadStats, updateStats } from "./honors.js";
@@ -10,7 +11,7 @@ import { Game, dt, levels, shot } from "./physics.js";
 import { render, burst, resize } from "./view.js";
 import { generate, stageFromHash, nextStage } from "./world.js";
 const $ = (s) => document.querySelector(s),
-  canvas = $("canvas"),
+  canvas = $("body > canvas"),
   launch = $("#launch"),
   dialog = $("#guide"),
   stages = $("#stages"),
@@ -31,7 +32,10 @@ function track(event) {
   } catch {}
   if (!earned.length) return;
   const message = $("#unlock");
-  message.textContent = "★ 称号獲得　" + earned.map((t) => t[2]).join("・");
+  message.textContent =
+    "★ 称号獲得　" +
+    earned[0][2] +
+    (earned.length > 1 ? "　ほか" + (earned.length - 1) + "件" : "");
   message.hidden = false;
   unlockTime = 3;
   message.animate(
@@ -171,53 +175,7 @@ const districts = ["市街地", "摩天楼", "ピンボール街", "機械工場
 const phase = (time) => ((time * 2.4) / (2 * Math.PI)) % 1;
 function listCourses() {
   cancel();
-  const list = $("#list");
-  list.replaceChildren();
-  // Closing a child of the title should never construct a new game.
-  const paused = !launch.open;
-  const back = $("#courses .close");
-  back.textContent = paused ? "プレイを続ける" : "タイトルに戻る";
-  back.classList.toggle("primary", paused);
-  back.autofocus = paused;
-  $("#courses .home").hidden = !paused;
-  $("#progress").textContent =
-    stats.cleared + " / " + routes.length + " クリア";
-  routes.forEach(([, jp, , stars], i) => {
-    const b = document.createElement("button");
-    const current = paused && game.stage.id === i + 1;
-    const cleared = i < stats.cleared;
-    b.disabled = i > stats.cleared;
-    let state = "開始";
-    if (b.disabled) state = "未解放";
-    else if (current) {
-      state = "再挑戦";
-      b.className = "retry";
-    } else if (cleared) {
-      state = "クリア済";
-      b.className = "cleared";
-    } else if (!paused) b.className = "primary";
-    b.autofocus = !paused && i === Math.min(stats.cleared, routes.length - 1);
-    for (const value of [
-      String(i + 1).padStart(2, "0"),
-      jp,
-      "★".repeat(stars),
-      state,
-    ]) {
-      const span = document.createElement("span");
-      span.textContent = value;
-      b.append(span);
-    }
-    b.setAttribute(
-      "aria-label",
-      i + 1 + " " + jp + " 難易度" + stars + " " + state,
-    );
-    b.onclick = () => begin(course(i + 1), current);
-    list.append(b);
-  });
-  courses.showModal();
-  list
-    .querySelector(paused ? ".retry" : "[autofocus]")
-    ?.scrollIntoView({ block: "nearest" });
+  showMap(courses, stats.cleared, launch.open ? 0 : game.stage.id, begin, tone);
 }
 function begin(stage, again = false) {
   document.querySelectorAll("dialog[open]").forEach((d) => d.close());
@@ -696,9 +654,9 @@ function restart(stage) {
   document.body.classList.toggle("challenge", !!id);
   $("#reset").hidden = !!id;
   $("#bestClip").hidden = true;
-  $("#again").textContent = id ? "この面に再挑戦" : "同じ街で再挑戦";
+  $("#again span").textContent = id ? "この面に再挑戦" : "同じ街で再挑戦";
   $("#next").hidden = !id;
-  $("#next").textContent = id === 10 ? "エンディング" : "次の看板へ →";
+  $("#next").textContent = id === 10 ? "エンディング" : "次の看板へ";
   $("#intro b").textContent = id
     ? stage.jp + "　" + stage.caption
     : "ここがゴール！";

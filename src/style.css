@@ -1,3 +1,4 @@
+@import "./screens.css";
 * {
   box-sizing: border-box;
   user-select: none;
@@ -243,17 +244,6 @@ button:focus-visible,
     background: #edf4f1;
   }
 }
-section {
-  bottom: 5%;
-  text-align: center;
-  padding: 18px;
-}
-section h2 {
-  font-size: 26px;
-}
-section p {
-  margin: 8px;
-}
 [hidden] {
   display: none !important;
 }
@@ -337,17 +327,6 @@ section small {
 }
 #stages .pair:has(#watch[hidden]) {
   display: none;
-}
-section button {
-  font-size: 14px;
-}
-section {
-  bottom: max(12px, env(safe-area-inset-bottom));
-  padding: 14px 18px 6px;
-}
-section p,
-section small {
-  margin: 3px 0;
 }
 #hint.over {
   background: #ec4909;
@@ -445,25 +424,10 @@ section small {
   margin: 8px 0;
   color: #173738;
 }
-.marks,
 .pair {
   display: flex;
-  align-items: center;
   gap: 8px;
 }
-.marks {
-  justify-content: space-evenly;
-  color: #008550;
-  font-size: 13px;
-  background: #eff9f3;
-  border-radius: 12px;
-  margin: 4px 0;
-}
-.marks b {
-  font-size: 26px;
-  font-style: italic;
-}
-
 .pair {
   margin-top: 8px;
 }
@@ -474,52 +438,9 @@ section small {
   padding: 0 3px;
   font-size: clamp(12px, 3.3vw, 14px);
 }
-.tools-row button {
-  font-size: clamp(11px, 3.2vw, 13px);
-}
-section .home {
-  margin-top: 3px;
-}
-#comment {
-  font-size: 14px;
-}
-section p {
-  font: 800 12px Arial;
-}
-section h2 {
-  font-size: 21px;
-  line-height: 1.2;
-}
 @media (max-height: 650px) {
-  section {
-    bottom: 8px;
-    padding: 10px;
-    width: 300px;
-  }
-  section button {
-    min-height: 34px;
-    height: 34px;
-  }
-  section small {
-    display: none;
-  }
   #intro {
     padding-top: 10vh;
-  }
-}
-@media (max-height: 520px) and (orientation: landscape) {
-  section {
-    width: min(270px, 45vw);
-    right: 8px;
-    left: auto;
-    transform: none;
-  }
-  section .pair button,
-  #comment {
-    font-size: 11px;
-  }
-  #show {
-    font-size: 4vw;
   }
 }
 #export {
@@ -731,49 +652,6 @@ section p {
   letter-spacing: 0.05em;
   margin: 8px 0 0;
 }
-#start {
-  width: min(70vw, 280px);
-  height: 56px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  letter-spacing: 0.1em;
-  font-size: 19px;
-  box-shadow:
-    0 5px #00613f,
-    0 12px 22px #00382729;
-}
-#start span {
-  font-size: 16px;
-}
-#startAudio {
-  margin: 13px auto 0;
-  width: auto;
-  padding: 0 18px;
-  background: transparent;
-  color: #21443d;
-  box-shadow: none;
-  font-size: 13px;
-}
-@media (max-height: 600px) {
-  #launch {
-    padding: 7vh 0 max(4px, env(safe-area-inset-bottom));
-  }
-  #start {
-    height: 43px;
-    width: 220px;
-    font-size: 16px;
-  }
-  #startAudio {
-    margin-top: 6px;
-    height: 36px;
-  }
-  #launch p {
-    font-size: 12px;
-    margin-top: 2px;
-  }
-}
 #launch button:focus-visible {
   outline: 2px solid #113c32;
   outline-offset: 6px;
@@ -793,164 +671,15 @@ dialog {
   padding-top: max(8vh, env(safe-area-inset-top));
   padding-bottom: max(2vh, env(safe-area-inset-bottom));
 }
-#launch #start,
-#launch #challenge {
-  height: clamp(55px, 8vh, 72px);
-  width: min(89vw, 352px);
-  display: grid;
-  align-content: center;
-  gap: 4px;
-  margin: 0 auto 10px;
-  border-radius: 18px;
-  font: italic 1000 21px/1 Arial;
-  letter-spacing: 0.015em;
-  box-shadow:
-    0 5px #005c40,
-    0 12px 20px #00382724;
-}
-#launch small {
-  font: 700 11px/1.3 sans-serif;
-  letter-spacing: 0.03em;
-}
-.tools {
-  display: flex;
-  gap: 5px;
-  justify-content: center;
-  margin-top: 17px;
-}
-.tools button,
-#startAudio {
-  width: auto;
-  color: #153b36;
-  background: #fffffff2;
-  font-size: 12px;
-  height: 36px;
-  padding: 0 14px;
-}
-#startAudio {
-  margin: 6px auto 0;
-  background: transparent;
-}
-@media (max-height: 520px) {
-  #launch > div:last-child {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 7px;
-  }
-  #launch #start,
-  #launch #challenge {
-    width: min(44vw, 305px);
-  }
-  .tools,
-  #startAudio {
-    margin: 0;
-  }
-}
 #courses h2,
 #museum h2,
 #lost h2 {
   font-size: 27px;
 }
-#courses {
-  background: #fff;
-  padding: 24px;
-  width: min(92vw, 448px);
-}
-#courses[open] {
-  display: flex;
-  flex-direction: column;
-  max-height: 90dvh;
-}
-.course-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 6px;
-}
-#progress {
-  font-size: 12px;
-  color: #365952;
-  font-variant-numeric: tabular-nums;
-}
-#courses p {
-  font-size: 14px;
-  line-height: 1.6;
-  color: #405c56;
-  margin: 12px 0 16px;
-}
-#list {
-  overflow: auto;
-  overscroll-behavior: contain;
-  touch-action: pan-y;
-  display: grid;
-  gap: 6px;
-  flex: 0 1 auto;
-  padding: 4px;
-  margin: -4px -4px 12px;
-}
-#list button {
-  display: grid;
-  grid-template-columns: 26px 1fr 74px 56px;
-  gap: 6px;
-  align-items: center;
-  text-align: left;
-  padding: 0 14px;
-  min-height: 44px;
-  font-size: 14px;
-}
-#list span {
-  justify-self: start;
-}
-#list span:first-child {
-  font: bold 14px monospace;
-}
-#list span:nth-child(3) {
-  font-size: 12px;
-  letter-spacing: 0.06em;
-}
-#list span:last-child {
-  justify-self: end;
-  font-size: 12px;
-}
-#list button:disabled {
-  background: #f2f5f4;
-  color: #647570;
-  border-color: transparent;
-}
-#list .cleared span:last-child {
-  color: #006342;
-}
-#courses > button {
-  flex: none;
-}
-#courses .home {
-  margin-top: 4px;
-}
 #lost button,
 #museum button,
 #ending button {
   margin: 6px 0;
-}
-@media (max-width: 390px), (max-height: 540px) {
-  #courses {
-    padding: 16px;
-  }
-  #courses p {
-    font-size: 12px;
-    margin: 6px 0 10px;
-  }
-  #courses h2 {
-    font-size: 22px;
-  }
-  #list button {
-    grid-template-columns: 20px 1fr 56px 44px;
-    padding: 0 8px;
-    gap: 3px;
-    font-size: 13px;
-  }
-  #list span:nth-child(3) {
-    font-size: 10px;
-  }
 }
 #level,
 #stop,
@@ -1022,7 +751,7 @@ dialog canvas {
   cursor: default;
   touch-action: pan-y;
 }
-.locked {
+#wall .locked {
   opacity: 0.16;
   filter: grayscale(1);
 }

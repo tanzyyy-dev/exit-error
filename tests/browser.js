@@ -97,7 +97,7 @@ try {
           }
           await page.mouse.up();
         } else {
-          await page.locator("canvas").evaluate((el) => {
+          await page.locator("body > canvas").evaluate((el) => {
             for (const [type, x, y] of [
               ["pointerdown", 200, 430],
               ["pointermove", 172, 596],
@@ -127,7 +127,9 @@ try {
       console.log(
         mobile ? "webkit" : "chromium",
         await page.evaluate(() => {
-          const gl = document.querySelector("canvas").getContext("webgl2");
+          const gl = document
+            .querySelector("body > canvas")
+            .getContext("webgl2");
           const ext = gl.getExtension("WEBGL_debug_renderer_info");
           return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : "unknown";
         }),

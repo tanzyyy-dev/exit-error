@@ -43,15 +43,24 @@ try {
   await snap("title");
   await click("#challenge");
   await snap("menu");
-  assert.equal(await page.locator("#courses > button:visible").count(), 1);
+  assert.equal(
+    await page
+      .locator("#courses .close:visible, #courses .home:visible")
+      .count(),
+    1,
+  );
   assert.equal(
     await page.locator("#courses .close").textContent(),
     "タイトルに戻る",
   );
+  await click("#list button:last-child");
+  assert.ok(await page.locator("#depart").isDisabled());
+  assert.equal(await page.locator("#stopName").innerText(), "非常口");
   await click("#courses .close");
   assert.ok(await page.locator("#launch").isVisible());
   await click("#challenge");
   await click("#list button");
+  await click("#depart");
   const drag = async (x, y) => {
     await page.mouse.move(200, 345);
     await page.mouse.down();
@@ -84,6 +93,7 @@ try {
       await page.locator("#level").textContent(),
       await page.locator("#toast").textContent(),
     );
+    if (i === 1) await page.waitForTimeout(520);
     await snap(i + "-result");
     assert.ok(await page.locator("section").isVisible());
     if (i === 1) {
@@ -107,6 +117,7 @@ try {
   await click("#museum .close");
   await click("#challenge");
   await click("#list button");
+  await click("#depart");
   for (let i = 0; i < 3; i++) {
     await drag(0.72, 0.26);
     await page.mouse.up();
@@ -136,6 +147,7 @@ try {
   await page.mouse.up();
   await advance(130);
   assert.ok(await page.locator("section").isVisible());
+  await page.waitForTimeout(550);
   await snap("free-result");
   assert.equal(await page.locator("section .primary:visible").count(), 1);
   await click("#bestClip");
